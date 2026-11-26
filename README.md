@@ -1,21 +1,21 @@
-# React + TypeScript + Vite + shadcn/ui
+# Fleet Driver – PB1
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+PWA laporan harian driver CV. Putra Borneo Satu: login, pilih kendaraan, unggah 4 foto (odometer awal/akhir, BBM dari 0, nota BBM). Tetap bisa dipakai tanpa sinyal — foto disimpan di HP dan dikirim otomatis saat ada sinyal.
 
-## Adding components
-
-To add components to your app, run the following command:
+## Menjalankan
 
 ```bash
-npx shadcn@latest add button
+npm install
+cp .env.example .env      # isi VITE_API_BASE_URL, mis. https://fleet.contoh.id/api/driver
+npm run dev               # pengembangan (service worker tidak aktif)
+npm run build && npm run preview   # uji PWA / offline
 ```
 
-This will place the ui components in the `src/components` directory.
+Perintah lain: `npm run lint`, `npx tsc -b --noEmit`.
 
-## Using components
+## Dokumen
 
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button"
-```
+- `CLAUDE.md` — aturan proyek & aturan domain
+- `HANDOFF.md` — urutan fase & checklist tes di HP
+- `docs/SPEC.md` — spesifikasi & kontrak API
+- `docs/PROGRESS.md` — status pengerjaan & keputusan

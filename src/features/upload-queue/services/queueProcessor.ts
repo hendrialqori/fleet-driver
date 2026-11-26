@@ -167,14 +167,16 @@ async function sendItem(item: QueueItem, driverId: number): Promise<Outcome> {
             maxSide: 1280,
             quality: 0.7,
             name: `${item.field}.jpg`,
-          })
-          await update(item.id, {
-            status: "pending",
-            blob: smaller,
-            shrunk: true,
-            nextAttemptAt: null,
-          })
-          return "next"
+          }).catch(() => null)
+          if (smaller) {
+            await update(item.id, {
+              status: "pending",
+              blob: smaller,
+              shrunk: true,
+              nextAttemptAt: null,
+            })
+            return "next"
+          }
         }
         await update(item.id, {
           status: "failed",

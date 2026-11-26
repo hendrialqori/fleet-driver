@@ -7,8 +7,4 @@ export { useAuth } from "./hooks/useAuth"
 export { onLogin, useLogin } from "./hooks/useLogin"
 export { meQueryKey, useSession } from "./hooks/useSession"
 export { logout, setupAuth } from "./services/session"
-export {
-  getValidAuth,
-  subscribeAuth,
-  type StoredAuth,
-} from "./services/tokenStorage"
+export { getValidAuth, type StoredAuth } from "./services/tokenStorage"

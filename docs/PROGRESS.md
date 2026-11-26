@@ -61,6 +61,12 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 7: tombol "Ganti" berbentuk pil seperti badge "Terkunci" dengan area sentuh 44px; no polisi tidak boleh terlipat (cek 360px).
 - Fase 7: audit otomatis di 360/390/430px: tanpa overflow horizontal, semua tombol/input punya nama aksesibel, target sentuh ≥ 44px, semua `<img>` punya `alt`.
 
+## Review akhir (seluruh `src/`, checklist `.claude/commands/review.md`)
+
+- Aturan domain 1–10, kontrak API, antrean/draf, offline, kualitas: diperiksa (grep mekanis + baca ulang logika antrean/draf/sesi). Hanya 5 endpoint; tanpa `fetch`/`any`/`toISOString`/`Content-Type` manual; impor antar fitur lewat `index.ts`; `shared/` tidak impor `features/`; satu komponen per file; semua object URL di-revoke.
+- Diperbaiki: kompres ulang setelah 413 yang gagal kini menandai item `failed` (sebelumnya error lolos dan item tertahan); ekspor publik yang tidak dipakai dihapus (`getSelectedPlate`, `subscribeAuth`, `VehicleThumb` dari index); README template diganti.
+- Regresi akhir: 169 pemeriksaan E2E (Fase 2–7, mock API + Chrome headless; Fase 6 di build produksi dengan service worker) lolos.
+
 ## Belum beres / perlu dicek user
 
 - `npm audit`: 4 peringatan *moderate* dari `workbox-build` (dependensi `vite-plugin-pwa`, hanya saat build). Perbaikan otomatis menurunkan versi plugin → tidak dijalankan.

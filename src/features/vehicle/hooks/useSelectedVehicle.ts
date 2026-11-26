@@ -50,10 +50,6 @@ export function cleanupSelectedPlates(today = todayKeyWIB()) {
   }
 }
 
-export function getSelectedPlate(driverId: number, dayKey = todayKeyWIB()) {
-  return read(storageKey(driverId, dayKey))
-}
-
 export function useSelectedVehicle() {
   const driverId = useAuth()?.driver.id ?? 0
   const dayKey = todayKeyWIB()
