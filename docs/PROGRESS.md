@@ -5,7 +5,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 | Fase | Status | Catatan |
 |---|---|---|
 | 0 — Setup | ☑ | Scaffold preset `b5AxXB7xfE` (base-nova, Base UI, font Figtree), dependensi + komponen shadcn, `--primary` merah, `.env`, `vite-env.d.ts`, `__APP_VERSION__` |
-| 1 — Fondasi `shared/` | ☐ | |
+| 1 — Fondasi `shared/` | ☑ | `shared/types/api.ts`, `shared/lib/{api,queryClient,networkStatus}.ts`, `shared/utils/{datetime,compressImage}.ts`, `shared/hooks/useOnlineStatus.ts`. Diuji otomatis: datetime di Node (beberapa TZ, batas tengah malam WIB), compressImage di Chrome headless |
 | 2 — Auth + routing + layout | ☐ | |
 | 3 — Kendaraan + laporan (tampilan) | ☐ | |
 | 4 — Ambil foto + draf + Simpan | ☐ | |
@@ -20,6 +20,9 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 0: `ThemeProvider` bawaan template dihapus — aplikasi hanya tema terang.
 - Fase 0: versi aplikasi untuk footer Akun di-inject sebagai `__APP_VERSION__` (Vite `define` dari `package.json`).
 - Fase 0: `fleet-driver-handoff.zip` di-`.gitignore` (arsip duplikat isi paket).
+- Fase 1: `shared/lib/api.ts` tidak bisa impor `features/auth`; token & handler 401 didaftarkan via `configureApiAuth({ getToken, onUnauthorized })`.
+- Fase 1: `shared/lib/networkStatus.ts` (tambahan) — error `network` dari axios menandai offline sementara sampai ada respons/event `online` (SPEC C.6).
+- Fase 1: `compressImage` menerima opsi `name` (nama file hasil `{field}.jpg`); fallback decode via `<img>` bila `createImageBitmap` gagal.
 
 ## Belum beres / perlu dicek user
 
