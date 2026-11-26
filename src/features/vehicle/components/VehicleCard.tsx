@@ -1,4 +1,3 @@
-import { cn } from "cn"
 import { LockIcon, RefreshCwIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -40,12 +39,7 @@ export function VehicleCard({
           <p className="pr-28 text-sm text-zinc-600">Kendaraan hari ini</p>
           {plate ? (
             <>
-              <p
-                className={cn(
-                  "text-2xl leading-tight font-bold tracking-wide break-words text-zinc-900",
-                  !locked && onChange && "pr-24"
-                )}
-              >
+              <p className="text-2xl leading-tight font-bold tracking-wide whitespace-nowrap text-zinc-900">
                 {plate}
               </p>
               {brandModel && (
@@ -67,13 +61,16 @@ export function VehicleCard({
           </span>
         ) : (
           onChange && (
+            // Area sentuh 44px, tampilan pil seperti badge "Terkunci".
             <button
               type="button"
               onClick={onChange}
-              className="absolute top-2.5 right-3 inline-flex h-11 items-center gap-1.5 rounded-xl border border-zinc-200 px-3 text-sm font-medium text-zinc-900 active:bg-zinc-50"
+              className="group absolute top-0 right-2 flex h-14 items-center px-2"
             >
-              <RefreshCwIcon className="size-4" aria-hidden />
-              Ganti
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-900 group-active:bg-zinc-100">
+                <RefreshCwIcon className="size-4" aria-hidden />
+                Ganti
+              </span>
             </button>
           )
         )}

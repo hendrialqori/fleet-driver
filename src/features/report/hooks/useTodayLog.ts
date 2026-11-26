@@ -19,7 +19,8 @@ export function useTodayLog() {
       return data
     },
     enabled: driverId > 0,
-    staleTime: 30_000,
+    // Selalu cek ulang saat halaman dibuka; cache tampil dulu (SPEC C.7).
+    staleTime: 0,
     initialData: () => getCached<TodayLogResponse>(cacheKey)?.data,
     initialDataUpdatedAt: () => getCached(cacheKey)?.savedAt,
   })

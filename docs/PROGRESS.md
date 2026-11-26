@@ -11,7 +11,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 | 4 — Ambil foto + draf + Simpan | ☑ | shared/lib/idb.ts, shared/hooks/useObjectUrls.ts, report: draftStore, useDrafts, usePhotoPicker, usePhotoCapture, useDraftMaintenance, PhotoSourceDrawer(+Option), PhotoViewer, SaveBar; upload-queue/services/uploadApi.ts; titik kuning BottomNav. commitAll sementara POST langsung. E2E 31/31 lolos |
 | 5 — Antrean upload | ☑ | upload-queue: types, queueStore (IDB + BroadcastChannel), queueProcessor (locks, backoff, 401/422/413/5xx/network/kedaluwarsa, abort saat offline), queueActions, uploadProgress, useUploadQueue, useQueueRunner, OfflineBanner, UploadQueueDrawer(+ItemRow); commitAll → enqueue; useSlotStates server+antrean+draf. E2E 43/43 (semua skenario Antrean di checklist) + regresi Fase 2–4 lolos |
 | 6 — Cache offline + PWA | ☑ | shared/lib/offlineCache.ts (+hydrate di main.tsx), initialData vehicles & today-log, vite-plugin-pwa (manifest, precache, runtime cache foto), components/PwaUpdater.tsx, shared/hooks/useInstallPrompt.ts, auth/LoginPage + InstallAppCard, storage.persist(). E2E di build produksi 23/23: installable, mode pesawat dengan data terakhir, antrean bertahan offline, toast versi baru |
-| 7 — Akun + rapikan | ☐ | |
+| 7 — Akun + rapikan | ☑ | features/account (AccountPage, AccountMenuItem, InstallAppItem, LogoutConfirmDrawer); polish: staleTime today-log, tombol Ganti, audit a11y/responsif. E2E 28/28 + regresi semua fase (169 pemeriksaan) lolos |
 
 ## Keputusan kecil selama pengerjaan
 
@@ -54,6 +54,12 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 6: `useInstallPrompt` (shared/hooks) menangkap `beforeinstallprompt` di level modul; kartu "Pasang di HP" di Login (`LoginPage` = LoginForm + InstallAppCard) hanya tampil bila bisa dipasang.
 - Fase 6: `navigator.storage.persist()` dipanggil sekali setelah login sukses.
 - Fase 6: bundle JS ±646 KB (207 KB gzip) memicu peringatan ukuran chunk Vite — tidak ada library yang ter-bundle utuh; dibiarkan (di-precache SW).
+- Fase 7: "Penyimpanan offline" = total ukuran foto antrean + draf di HP (default HANDOFF), bukan `navigator.storage.estimate()`: Chrome menambah padding besar untuk respons opaque (foto lintas origin yang di-cache SW) sehingga angka estimate bisa ratusan MB dan menyesatkan.
+- Fase 7: Keluar → bila ada foto belum terkirim (menunggu/gagal) tampil drawer konfirmasi "Masih ada N foto belum terkirim. Keluar tetap menyimpannya di HP ini." dengan tombol utama "Tunggu sinyal". Tanpa antrean → langsung keluar.
+- Fase 7: "Pasang aplikasi di HP": prompt instal bila tersedia; sudah terpasang → "Terpasang"; selain itu toast cara manual (iOS/browser lain).
+- Fase 7: `today-log` `staleTime: 0` — cache offline tetap tampil seketika, tetapi selalu dicek ulang ke server saat Laporan dibuka (reload < 30 dtk sebelumnya tidak mengambil data baru).
+- Fase 7: tombol "Ganti" berbentuk pil seperti badge "Terkunci" dengan area sentuh 44px; no polisi tidak boleh terlipat (cek 360px).
+- Fase 7: audit otomatis di 360/390/430px: tanpa overflow horizontal, semua tombol/input punya nama aksesibel, target sentuh ≥ 44px, semua `<img>` punya `alt`.
 
 ## Belum beres / perlu dicek user
 

@@ -1,35 +1,118 @@
-import { LogOutIcon } from "lucide-react"
+import { DatabaseIcon, LogOutIcon, UploadCloudIcon } from "lucide-react"
+import { useState } from "react"
 
 import { DriverAvatar, logout, useSession } from "@/features/auth"
+import { useDrafts } from "@/features/report"
+import { UploadQueueDrawer, useUploadQueue } from "@/features/upload-queue"
 
-/** Akun. Isi lengkap dibangun di Fase 7. */
+import { AccountMenuItem } from "./AccountMenuItem"
+import { InstallAppItem } from "./InstallAppItem"
+import { LogoutConfirmDrawer } from "./LogoutConfirmDrawer"
+
+const sizeFormat = new Intl.NumberFormat("id-ID", {
+  maximumFractionDigits: 1,
+  minimumFractionDigits: 1,
+})
+
+/** Akun (SPEC C.10). */
 export function AccountPage() {
   const { driver } = useSession()
+  const queue = useUploadQueue()
+  const { drafts } = useDrafts()
+  const [queueOpen, setQueueOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  // Foto antrean + draf yang tersimpan di HP ini.
+  const storedBytes =
+    queue.items.reduce((sum, i) => sum + i.blob.size, 0) +
+    Object.values(drafts).reduce((sum, d) => sum + (d?.blob.size ?? 0), 0)
+  const unsent = queue.pendingCount + queue.failedCount
+  const queueBadge = queue.items.length
+
+  function handleLogout() {
+    if (unsent > 0) setConfirmOpen(true)
+    else logout()
+  }
 
   return (
-    <>
+    <div className="flex flex-1 flex-col">
       <header className="flex items-center gap-4 border-b border-zinc-200 bg-white px-5 pt-[calc(env(safe-area-inset-top)+24px)] pb-6">
         <DriverAvatar
           driver={driver}
           className="size-14 bg-red-50 text-2xl text-primary"
         />
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-bold">{driver?.fullname}</h1>
+          <h1 className="truncate text-2xl font-bold text-zinc-900">
+            {driver?.fullname}
+          </h1>
           <p className="truncate text-base text-zinc-600">
             @{driver?.username} · Driver
           </p>
         </div>
       </header>
-      <div className="px-4 pt-6">
-        <button
-          type="button"
-          onClick={logout}
-          className="flex h-14 w-full items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-4 text-left text-base font-medium text-primary"
-        >
-          <LogOutIcon className="size-6" aria-hidden />
-          Keluar
-        </button>
+
+      <div className="flex flex-1 flex-col px-4 pt-6">
+        <h2 className="px-1 pb-2 text-sm font-semibold tracking-wider text-zinc-600 uppercase">
+          Aplikasi
+        </h2>
+        <div className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+          <AccountMenuItem
+            icon={UploadCloudIcon}
+            label="Antrian unggah"
+            chevron
+            onClick={() => setQueueOpen(true)}
+            trailing={
+              queueBadge > 0 ? (
+                <span className="flex size-7 items-center justify-center rounded-full bg-amber-100 text-sm font-semibold text-amber-900">
+                  {queueBadge}
+                  <span className="sr-only"> foto</span>
+                </span>
+              ) : undefined
+            }
+          />
+          <InstallAppItem />
+          <AccountMenuItem
+            icon={DatabaseIcon}
+            label="Penyimpanan offline"
+            trailing={
+              <span className="text-sm text-zinc-600">
+                {sizeFormat.format(storedBytes / (1024 * 1024))} MB
+              </span>
+            }
+          />
+        </div>
+
+        <h2 className="px-1 pt-6 pb-2 text-sm font-semibold tracking-wider text-zinc-600 uppercase">
+          Akun
+        </h2>
+        <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+          <AccountMenuItem
+            icon={LogOutIcon}
+            label="Keluar"
+            destructive
+            onClick={handleLogout}
+          />
+        </div>
+        <p className="px-1 pt-3 text-sm text-zinc-600">
+          Foto yang belum terkirim tetap tersimpan di HP ini.
+        </p>
+
+        <footer className="mt-auto flex items-center justify-center gap-2 pt-10 pb-6 text-sm text-zinc-600">
+          <img src="/logo-pb1.png" alt="" className="size-7 rounded-full" />
+          CV. Putra Borneo Satu · v{__APP_VERSION__}
+        </footer>
       </div>
-    </>
+
+      <UploadQueueDrawer open={queueOpen} onOpenChange={setQueueOpen} />
+      <LogoutConfirmDrawer
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        unsentCount={unsent}
+        onConfirm={() => {
+          setConfirmOpen(false)
+          logout()
+        }}
+      />
+    </div>
   )
 }
