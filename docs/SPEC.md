@@ -1,0 +1,539 @@
+# Prompt: Fleet-Driver PWA (frontend) + integrasi API driver
+
+Bangun frontend PWA untuk driver CV. Putra Borneo Satu dan integrasikan dengan backend Laravel 12 yang sudah jadi. **Backend tidak boleh diubah**: ikuti kontrak API di bagian B persis. Semua teks UI dalam Bahasa Indonesia.
+
+Kode lama berantakan dan tidak terstruktur; ini adalah penulisan ulang dengan struktur fitur yang jelas (bagian A.3).
+
+---
+
+## A. Proyek
+
+### A.1 Stack
+
+| Kebutuhan | Pilihan |
+|---|---|
+| Build | Vite + React + **TypeScript** (`.tsx` / `.ts`, `strict: true`), mengikuti template preset shadcn |
+| UI | shadcn/ui: `npx shadcn@latest init --preset b5AxXB7xfE --template vite` |
+| Routing | `react-router` |
+| HTTP | `axios` (satu instance, lihat A.4) |
+| Server state | `@tanstack/react-query` |
+| Penyimpanan lokal | `idb-keyval` (antrean upload + cache offline) |
+| PWA | `vite-plugin-pwa` (dev dependency; satu-satunya tambahan di luar daftar) |
+
+Komponen shadcn yang dipakai: `button`, `input`, `label`, `drawer` (untuk pemilih kendaraan dan antrean upload), `badge`, `progress`, `sonner` (toast), `skeleton`, `alert`.
+
+Jangan tambah state manager (Zustand/Redux). Antrean upload memakai store kecil + `useSyncExternalStore`.
+
+### A.2 Rute
+
+| Path | Halaman | Layout | Guard |
+|---|---|---|---|
+| `/login` | Login | `AuthLayout` | hanya jika belum login |
+| `/` | Laporan hari ini | `MainLayout` | wajib login |
+| `/service` | Service ("Segera hadir", tanpa konten lain) | `MainLayout` | wajib login |
+| `/akun` | Akun | `MainLayout` | wajib login |
+
+Navigasi bawah (3 tab, **Laporan di tengah**): `Akun · Laporan · Service`. Tidak ada drawer samping.
+
+### A.3 Struktur folder
+
+```
+src/
+├── features/
+│   ├── auth/
+│   │   ├── components/   # LoginForm.tsx, ProtectedRoute.tsx, GuestRoute.tsx
+│   │   ├── hooks/        # useLogin.ts, useSession.ts (GET /me)
+│   │   ├── services/     # authApi.ts, tokenStorage.ts
+│   │   └── index.ts
+│   ├── report/           # "Laporan hari ini" (endpoint activity-logs)
+│   │   ├── components/   # ReportPage.tsx, PhotoGrid.tsx, PhotoSlot.tsx, PhotoSourceDrawer.tsx, ReportStatus.tsx, SaveBar.tsx, EmptyVehicleCard.tsx
+│   │   ├── hooks/        # useTodayLog.ts, usePhotoPicker.ts, useDrafts.ts, useSlotStates.ts
+│   │   ├── services/     # reportApi.ts, draftStore.ts
+│   │   ├── types.ts      # SlotStatus, SlotState, PhotoSource
+│   │   ├── constants.ts  # PHOTO_FIELDS (urutan, label, ikon, wajib/opsional)
+│   │   ├── utils.ts      # missingPhotos(), isComplete(), fuelPairWarning()
+│   │   └── index.ts
+│   ├── vehicle/
+│   │   ├── components/   # VehicleCard.tsx, VehiclePickerDrawer.tsx
+│   │   ├── hooks/        # useVehicles.ts, useSelectedVehicle.ts
+│   │   ├── services/     # vehicleApi.ts
+│   │   └── index.ts
+│   ├── upload-queue/
+│   │   ├── components/   # UploadQueueDrawer.tsx, NetworkBadge.tsx, OfflineBanner.tsx
+│   │   ├── hooks/        # useUploadQueue.ts
+│   │   ├── services/     # queueStore.ts (idb-keyval), queueProcessor.ts
+│   │   ├── types.ts      # QueueItem, QueueStatus
+│   │   └── index.ts
+│   ├── account/
+│   │   ├── components/   # AccountPage.tsx, InstallAppItem.tsx
+│   │   └── index.ts
+│   └── service/
+│       ├── components/   # ServicePage.tsx ("Segera hadir")
+│       └── index.ts
+├── shared/
+│   ├── lib/              # api.ts (axios), queryClient.ts, offlineCache.ts
+│   ├── types/            # api.ts (kontrak B.9: Driver, Vehicle, TodayLog, PhotoField, ...)
+│   ├── hooks/            # useOnlineStatus.ts, useInstallPrompt.ts
+│   └── utils/            # compressImage.ts, datetime.ts (zona Asia/Pontianak)
+├── layouts/              # MainLayout.tsx (header merah + Outlet + BottomNav), AuthLayout.tsx
+├── components/
+│   └── ui/               # komponen shadcn
+├── App.tsx               # router + providers
+└── main.tsx              # render + registrasi service worker
+```
+
+Aturan: fitur lain hanya boleh mengimpor dari `features/<x>/index.ts`, bukan dari file dalam fitur itu.
+
+### A.4 Klien HTTP (`shared/lib/api.ts`)
+
+Prompt backend menyebut wrapper `fetch`; di proyek ini dipakai **axios** dengan perilaku yang sama:
+
+- `baseURL: import.meta.env.VITE_API_BASE_URL`, header default `Accept: application/json`, `withCredentials: false`, `timeout` 60 detik.
+- Interceptor request: tambah `Authorization: Bearer <token>` bila ada token yang belum kedaluwarsa.
+- Untuk `FormData` **jangan set `Content-Type`**; biarkan axios/browser mengisi boundary.
+- Interceptor response menormalkan error menjadi class `ApiError extends Error`:
+  ```ts
+  type ApiErrorKind = 'network' | 'unauthorized' | 'validation' | 'too_large' | 'server';
+  class ApiError extends Error {
+    kind: ApiErrorKind;
+    status?: number;
+    fieldErrors: Record<string, string[]>;
+  }
+  ```
+  dengan aturan:
+  - `kind: 'network'`: tidak ada respons (offline, timeout, DNS, CORS) → bisa dicoba ulang.
+  - `kind: 'unauthorized'` (401) → hapus token + cache driver, `queryClient.clear()`, redirect `/login`. **Antrean upload tidak dihapus** (lihat C.6).
+  - `kind: 'validation'` (422) → `fieldErrors = errors`, `message` = pesan pertama.
+  - `kind: 'too_large'` (413) → body mungkin bukan JSON; pesan umum "Foto terlalu besar".
+  - `kind: 'server'` (5xx) → bisa dicoba ulang.
+- Upload memakai `onUploadProgress` untuk progres per kotak foto.
+
+### A.5 Desain (sumber kebenaran: canvas "Fleet-Driver App")
+
+Layar: Login, Laporan hari ini, Laporan sebelum pilih kendaraan, Drawer pilih kendaraan, Offline + antrean upload, Service, Akun.
+
+- Warna utama `#C1121F`, latar `#F4F4F5`, teks `#18181B`, teks sekunder `#52525B`, garis `#E4E4E7`. Font Inter. Radius kartu 14–16px, tombol 12px, tinggi tombol utama 50px, target sentuh ≥ 44px.
+- Header merah berisi avatar inisial (atau `driver.photo_url`), "Halo, {fullname}", tanggal hari ini (WIB), status Online/Offline. Aksen rangkong `hornbill-white.png` di kanan header (dekoratif, `aria-hidden`).
+- Kartu kendaraan menumpang di bawah header (margin negatif, `position: relative` agar tidak tertutup header).
+- Logo PB1 di Login (lingkaran putih 72px) dan di footer Akun.
+
+---
+
+## B. Kontrak API (dari backend, jangan diubah)
+
+### B.1 Dasar koneksi
+
+- Base URL: `{APP_URL}/api/driver` (contoh: `http://localhost:8000/api/driver`) → `VITE_API_BASE_URL`.
+- Selalu kirim `Accept: application/json`.
+- Autentikasi JWT Bearer: `Authorization: Bearer <token>`. Tidak ada cookie, session, atau CSRF. Jangan kirim kredensial (cookie).
+- Semua tanggal ISO 8601 dengan offset, contoh `2026-11-26T08:15:30+07:00`.
+- URL foto (`photo_url`, `photos.*`) adalah URL publik absolut; pakai langsung di `<img src>`.
+- "Hari ini" mengikuti zona waktu server **Asia/Pontianak (UTC+7)**, bukan zona HP.
+- Hanya 5 endpoint di bawah. Tidak ada riwayat hari sebelumnya, refresh token, logout, atau ubah profil/password. Path `activity-logs` (nama lama) memang benar.
+
+### B.2 Token
+
+- Dari `POST /login`. Simpan `token`, `expiresAt = Date.now() + expires_in * 1000`, dan `driver` di `localStorage` (key `fleet.auth`).
+- Berlaku default **7 hari**. Tidak ada refresh; setelah kedaluwarsa driver login ulang.
+- Logout = hapus token di klien.
+- Setiap **401** = token tidak valid/kedaluwarsa **atau akun dinonaktifkan admin** → hapus token, ke login.
+
+### B.3 Format error
+
+| Status | Arti | Body |
+|---|---|---|
+| 401 | Token tidak ada/tidak valid/kedaluwarsa, atau driver nonaktif | `{ "message": "Unauthenticated." }` |
+| 422 | Validasi gagal | `{ "message": "<pesan pertama>", "errors": { "<field>": ["<pesan>"] } }` |
+| 413 | Body terlalu besar | bisa bukan JSON |
+| 500 | Error server | `{ "message": "Server Error" }` |
+
+Pesan `errors` sudah Bahasa Indonesia; tampilkan apa adanya di bawah field terkait.
+
+### B.4 `POST /login` (tanpa token)
+
+Body JSON `{ "username": "budi", "password": "rahasia" }`. Username tidak peka huruf besar/kecil; password peka.
+
+200:
+```json
+{
+  "token": "eyJ...",
+  "token_type": "Bearer",
+  "expires_in": 604800,
+  "driver": { "id": 12, "username": "budi", "fullname": "Budi Santoso", "photo_url": null }
+}
+```
+
+422 (semua di field `username`, kecuali field kosong):
+
+| Kondisi | `errors` |
+|---|---|
+| Username kosong | `username: ["Username wajib diisi."]` |
+| Password kosong | `password: ["Password wajib diisi."]` |
+| Salah username/password | `username: ["Username atau password salah."]` |
+| Akun belum diaktifkan | `username: ["Akun belum diaktifkan. Hubungi admin fleet."]` |
+| 5x gagal | `username: ["Terlalu banyak percobaan login. Coba lagi dalam 57 detik."]` (422, bukan 429) |
+
+### B.5 `GET /me` (token)
+
+`{ "driver": { "id": 12, "username": "budi", "fullname": "Budi Santoso", "photo_url": null } }`
+
+### B.6 `GET /vehicles` (token)
+
+Array langsung (bukan `data`), semua kendaraan, urut `plate_number` A–Z:
+```json
+[
+  { "id": 3, "plate_number": "KB 8082 CG", "brand_model": "Toyota Avanza",
+    "location": { "id": 1, "name": "Pontianak" }, "photo_url": "http://.../xyz.jpg" },
+  { "id": 5, "plate_number": "KB 1234 MP", "brand_model": "Mitsubishi L300",
+    "location": null, "photo_url": null }
+]
+```
+
+### B.7 `GET /activity-logs/today` (token)
+
+`{ "log": null }` bila belum ada log hari ini, atau:
+```json
+{
+  "log": {
+    "id": 87,
+    "plate_number": "KB 8082 CG",
+    "refueled": true,
+    "photos": {
+      "fuel_from_zero": "http://.../a1.jpg",
+      "odometer_start": "http://.../b2.jpg",
+      "odometer_end": null,
+      "fuel_receipt": "http://.../c3.jpg"
+    },
+    "fuel_receipt_uploaded_at": "2026-11-26T10:42:00+07:00",
+    "created_at": "2026-11-26T07:05:12+07:00",
+    "updated_at": "2026-11-26T10:42:05+07:00"
+  }
+}
+```
+- `plate_number` bisa `null` (kendaraan dihapus admin).
+- `photos.*` = URL atau `null`.
+- `fuel_receipt_uploaded_at` = waktu nota BBM, `null` bila belum ada.
+- `created_at` = upload pertama hari ini (waktu mulai). `updated_at` = perubahan terakhir.
+
+### B.8 `POST /activity-logs/today` (token, `multipart/form-data`)
+
+Membuat log hari ini (upload pertama, **201**) atau memperbaruinya (**200**). Respons sama dengan B.7 dan selalu berisi `log`; pakai untuk memperbarui cache, tanpa GET ulang.
+
+| Field | Tipe | Aturan |
+|---|---|---|
+| `plate_number` | string | **Wajib pada upload pertama hari ini.** Harus ada di `/vehicles`. Server membakukan format. Boleh dikirim lagi untuk mengganti kendaraan. |
+| `odometer_start` | file | JPG/JPEG/PNG/WEBP, maks 5 MB |
+| `odometer_end` | file | sama |
+| `fuel_from_zero` | file | sama |
+| `fuel_receipt` | file | sama |
+| `fuel_receipt_uploaded_at` | ISO 8601 | Waktu foto nota diambil di HP. Harus tanggal hari ini (WIB), maks 5 menit di masa depan. Boleh dikirim sendiri untuk mengoreksi waktu nota yang sudah ada. Tanpa field ini, waktu nota = waktu server. |
+
+Minimal satu field harus dikirim. Error 422 yang mungkin:
+
+| Field | Pesan |
+|---|---|
+| `plate_number` | `No polisi wajib diisi untuk upload pertama hari ini.` |
+| `plate_number` | `Format no polisi tidak valid. Contoh: KB 8082 CG.` |
+| `plate_number` | `No polisi tidak terdaftar sebagai kendaraan.` |
+| `<foto>` | `Foto harus berupa gambar.` / `Foto harus berformat JPG, PNG, atau WEBP.` / `Ukuran foto maksimal 5 MB.` |
+| `photos` | `Kirim no polisi atau minimal satu foto.` |
+| `fuel_receipt_uploaded_at` | `Format waktu nota BBM tidak valid.` |
+| `fuel_receipt_uploaded_at` | `Waktu nota BBM tidak boleh di masa depan.` |
+| `fuel_receipt_uploaded_at` | `Waktu nota BBM harus tanggal hari ini.` |
+| `fuel_receipt_uploaded_at` | `Unggah foto nota BBM bersama waktunya.` |
+
+### B.9 Kontrak TypeScript (`shared/types/api.ts`)
+
+```ts
+export type PhotoField = 'odometer_start' | 'odometer_end' | 'fuel_from_zero' | 'fuel_receipt';
+
+export interface Driver {
+  id: number;
+  username: string;
+  fullname: string;
+  photo_url: string | null;
+}
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  token_type: 'Bearer';
+  expires_in: number; // detik
+  driver: Driver;
+}
+
+export interface MeResponse {
+  driver: Driver;
+}
+
+export interface Vehicle {
+  id: number;
+  plate_number: string;
+  brand_model: string;
+  location: { id: number; name: string } | null;
+  photo_url: string | null;
+}
+
+export type VehiclesResponse = Vehicle[];
+
+export interface TodayLog {
+  id: number;
+  plate_number: string | null;
+  refueled: boolean;
+  photos: Record<PhotoField, string | null>;
+  fuel_receipt_uploaded_at: string | null; // ISO 8601
+  created_at: string; // ISO 8601, upload pertama hari ini
+  updated_at: string; // ISO 8601, perubahan terakhir
+}
+
+export interface TodayLogResponse {
+  log: TodayLog | null; // POST selalu mengembalikan log (tidak null)
+}
+
+export interface ValidationErrorBody {
+  message: string;
+  errors: Record<string, string[]>;
+}
+```
+
+---
+
+## C. Perilaku fitur
+
+### C.1 Aturan bisnis laporan
+
+- Satu log per driver per hari. Upload pertama membuat log; upload berikutnya memperbarui log yang sama.
+- Foto boleh diunggah **bertahap** sepanjang hari. Foto yang dikirim lagi **mengganti** foto lama; foto yang tidak dikirim tetap.
+- **Ada tombol "Simpan Perubahan"** (keputusan produk, agar foto yang salah bisa diganti sebelum terkirim). Alurnya:
+  1. Foto yang diambil/dipilih menjadi **draf**: tersimpan di HP, belum masuk antrean, belum dikirim.
+  2. Draf bisa diganti (ambil foto lagi) atau dibatalkan kapan saja.
+  3. Menekan **Simpan Perubahan** memindahkan semua draf ke antrean upload (C.5) sekaligus, lalu antrean mengirimnya. Berlaku juga saat offline: draf pindah ke antrean dan dikirim saat ada sinyal.
+  4. API tetap sama: tidak ada endpoint submit, "Simpan" hanya memicu `POST /activity-logs/today` untuk foto-foto draf.
+
+Draf (`features/report/services/draftStore.ts`):
+- Disimpan di idb-keyval `createStore('fleet-driver', 'drafts')`, key `{driverId}:{dayKey}:{field}`, isi `{ field, blob, source, takenAt, dayKey }`, supaya tidak hilang bila aplikasi tertutup.
+- Satu draf per field; draf baru mengganti draf lama.
+- Draf dengan `dayKey` lama dihapus otomatis saat aplikasi dibuka (tampilkan toast "Draf foto kemarin dihapus karena belum disimpan").
+- Hook `useDrafts()` → `{ drafts, setDraft(field, data), discardDraft(field), commitAll() }`. `commitAll()` = `enqueue()` setiap draf lalu hapus drafnya.
+
+Tombol di bawah grid (di atas navigasi bawah), sesuai desain:
+- Ada draf → tombol merah aktif "Simpan Perubahan" + keterangan "N foto belum disimpan".
+- Tidak ada draf → tombol disabled (abu-abu) + keterangan "Semua foto sudah disimpan" (atau "N foto menunggu sinyal" bila antrean berisi).
+- Saat proses → spinner singkat, lalu toast "Foto disimpan" (online) atau "Foto disimpan di HP, dikirim saat ada sinyal" (offline).
+- Pindah tab / menutup aplikasi dengan draf tidak perlu dicegah (draf tersimpan), tapi tab Laporan di navigasi bawah diberi titik kuning bila ada draf.
+
+`features/report/constants.ts`, urutan grid 2×2 sesuai desain:
+
+| Field | Label | Ikon | Sifat |
+|---|---|---|---|
+| `odometer_start` | Odometer awal | gauge | Wajib |
+| `odometer_end` | Odometer akhir | gauge | Wajib |
+| `fuel_from_zero` | BBM dari 0 | fuel | Opsional, berpasangan dengan nota |
+| `fuel_receipt` | Nota BBM | receipt | Opsional, berpasangan dengan BBM dari 0 |
+
+`features/report/utils.ts`:
+```ts
+import type { PhotoField } from '@/shared/types/api';
+
+/** Foto server atau antrean: truthy = kotak terisi. */
+export type PhotoPresence = Record<PhotoField, unknown>;
+
+export function missingPhotos(photos: PhotoPresence): PhotoField[] {
+  const missing: PhotoField[] = [];
+  if (!photos.odometer_start) missing.push('odometer_start');
+  if (!photos.odometer_end) missing.push('odometer_end');
+  if (photos.fuel_receipt && !photos.fuel_from_zero) missing.push('fuel_from_zero');
+  if (photos.fuel_from_zero && !photos.fuel_receipt) missing.push('fuel_receipt');
+  return missing;
+}
+
+export const isComplete = (photos: PhotoPresence): boolean => missingPhotos(photos).length === 0;
+```
+`photos` di sini adalah gabungan foto server **dan** foto yang masih di antrean (C.5), supaya status kelengkapan langsung berubah saat foto diambil walau offline.
+
+Panel progres di kartu kendaraan (`ReportStatus`) tetap sederhana, sesuai desain:
+- Baris "Laporan hari ini" + "**N** dari 4 foto" (N = kotak terisi di server + antrean; **draf belum dihitung**).
+- 4 segmen progres yang terisi **berurutan dari kiri** sebanyak N, apa pun urutan fotonya diunggah (mis. 2 foto terisi → 2 segmen pertama merah). Segmen tidak dipetakan ke kotak tertentu.
+- Jangan tambah badge/teks lain di panel ini. Peringatan pasangan BBM (hanya salah satu foto BBM terisi) ditampilkan sebagai toast setelah foto masuk antrean: "Foto BBM harus berpasangan: tambahkan {label yang kurang}."
+
+### C.2 Alur aplikasi
+
+1. **Buka aplikasi**: token ada dan belum kedaluwarsa → tampilkan data cache segera, lalu `GET /me` di latar. 401 → login. Tanpa token / kedaluwarsa → login. Offline → tetap masuk dengan cache (jangan logout karena error jaringan).
+2. **Login** → simpan token + `driver` → `/`. Tampilkan error 422 di bawah field (`username` / `password`). Tombol "Masuk" disabled + spinner saat request.
+3. **Laporan**: `GET /activity-logs/today` dan `GET /vehicles` paralel (dua `useQuery`).
+   - `log === null` dan belum ada kendaraan terpilih → layar "Belum pilih kendaraan" (kotak foto terkunci, tombol "Pilih kendaraan").
+   - `log === null` tapi kendaraan sudah dipilih → kotak foto aktif; upload pertama mengirim `plate_number` + foto dalam **satu request**.
+   - `log` ada → kartu kendaraan dari `log.plate_number` (dicocokkan ke `/vehicles` untuk `brand_model`/foto), badge "Terkunci" (ikon gembok, **tanpa tombol Ganti**), 4 kotak foto, progres.
+   - `log.plate_number === null` (kendaraan dihapus admin) → kartu menampilkan "Kendaraan tidak ditemukan. Hubungi admin fleet." Tetap terkunci, tidak bisa memilih ulang.
+4. **Ambil foto** (kamera atau upload dari galeri) → kompres → jadi **draf** → driver menekan **Simpan Perubahan** → masuk antrean → kirim (C.1, C.4, C.5).
+5. **Logout** (Akun) → hapus token + cache driver. Jika antrean masih berisi item, tampilkan konfirmasi "Masih ada N foto belum terkirim. Keluar tetap menyimpannya di HP ini." dan sarankan menunggu sinyal.
+
+### C.3 Pemilih kendaraan (`VehiclePickerDrawer`)
+
+- shadcn `Drawer` dari bawah; judul "Pilih kendaraan", kolom cari, jumlah hasil, daftar.
+- Cari berdasarkan `plate_number` dan `brand_model` (abaikan spasi dan huruf besar/kecil: "kb8082" cocok dengan "KB 8082 CG").
+- **Satu daftar saja, tidak dikelompokkan**; urutan mengikuti API (`plate_number` A–Z).
+- Tiap kartu: foto kendaraan (`photo_url`) atau ikon truk, no polisi (tebal), `brand_model`, baris lokasi dengan ikon pin (`location.name`, atau "Tanpa lokasi" bila `null`), radio terpilih.
+- **Tidak ada status "Sedang dipakai"** (API tidak menyediakannya; hapus dari desain).
+- Tombol bawah "Pakai {plate}".
+- Kendaraan terpilih disimpan di `localStorage` (`fleet.selectedPlate:{driverId}:{tanggalWIB}`).
+- **Kendaraan terkunci untuk hari ini** begitu salah satu kondisi ini terpenuhi:
+  - `GET /activity-logs/today` mengembalikan `log` (bukan `null`), atau
+  - antrean upload hari ini sudah berisi item (Simpan pertama sudah ditekan tapi belum sampai ke server, mis. offline).
+- Saat terkunci: tombol "Ganti" disembunyikan, `VehiclePickerDrawer` tidak bisa dibuka, kartu kendaraan menampilkan badge "Terkunci". Selector `useVehicleLock()` → `{ locked: boolean }` di `features/vehicle`.
+- Sebelum terkunci (log `null`, antrean kosong) driver bebas memilih/mengganti kendaraan, termasuk saat masih ada draf.
+- Frontend **tidak pernah** mengirim `plate_number` untuk mengganti kendaraan; meskipun API mengizinkannya, ini aturan produk.
+- Daftar kendaraan di-cache (C.7) supaya bisa dipilih saat offline.
+- Kosong: "Kendaraan tidak ditemukan. Cek lagi no polisinya, atau hubungi admin."
+
+### C.4 Ambil foto: 2 mode (kamera dan upload)
+
+Mengetuk kotak foto membuka `PhotoSourceDrawer` (shadcn `Drawer`, judul = label kotak, mis. "Nota BBM"):
+
+| Pilihan | Ikon | Input |
+|---|---|---|
+| **Kamera** | camera | `<input type="file" accept="image/*" capture="environment">` |
+| **Upload dari galeri** | image | `<input type="file" accept="image/jpeg,image/png,image/webp">` (tanpa `capture`) |
+| Lihat foto *(hanya bila kotak sudah terisi)* | eye | buka pratinjau layar penuh |
+| Batalkan draf *(hanya bila kotak berstatus draf)* | x | hapus draf, kotak kembali ke foto server / kosong |
+| Batal | | tutup drawer |
+
+- Dua `<input>` tersembunyi dipicu dari tombol drawer. Panggilan `.click()` harus terjadi langsung di handler klik (jangan setelah `await`) agar tidak diblokir browser.
+- Setelah memilih, reset `input.value = ''` supaya file yang sama bisa dipilih lagi.
+- `usePhotoPicker(field)` mengembalikan `{ openCamera, openGallery, inputs }` dan memanggil `onPicked(file, source)`. `source: PhotoSource = 'camera' | 'gallery'`.
+- Validasi awal di klien: tipe harus gambar, bila gagal decode (mis. HEIC) tampilkan "Format foto tidak didukung. Pakai JPG, PNG, atau WEBP."
+
+Kompres (`shared/utils/compressImage.ts`, berlaku untuk kedua mode):
+- `createImageBitmap(file, { imageOrientation: 'from-image' })` → canvas, sisi terpanjang 1600px, JPEG kualitas 0.8; bila masih > 4,5 MB turunkan kualitas bertahap sampai 0.5. Hasil `File` bernama `{field}.jpg`.
+- `compressImage(file: File, opts?: { maxSide?: number; quality?: number }): Promise<File>`.
+
+Waktu foto (`takenAt`, ISO +07:00 via `shared/utils/datetime.ts`):
+- **Kamera** → waktu sekarang.
+- **Galeri** → `file.lastModified` bila tanggal WIB-nya = hari ini dan tidak di masa depan; selain itu pakai waktu sekarang dan tampilkan toast "Foto ini bukan dari hari ini. Pastikan foto yang benar."
+- Untuk `fuel_receipt`, `takenAt` dikirim sebagai `fuel_receipt_uploaded_at` (C.5).
+- Hasil kompres disimpan sebagai **draf** (C.1), bukan langsung ke antrean.
+
+Pratinjau lokal pakai `URL.createObjectURL(blob)`; panggil `revokeObjectURL` saat diganti/dilepas.
+
+### C.5 Antrean upload (`features/upload-queue`)
+
+Setiap foto yang sudah di-**Simpan** **selalu** lewat antrean, online maupun offline (tidak ada jalur upload terpisah). Draf tidak pernah masuk antrean sebelum tombol Simpan ditekan.
+
+Penyimpanan: `createStore('fleet-driver', 'upload-queue')` dari `idb-keyval`. Item:
+```ts
+// features/upload-queue/types.ts
+export type QueueStatus = 'pending' | 'uploading' | 'failed' | 'expired';
+
+interface QueueItemBase {
+  id: string;              // crypto.randomUUID()
+  driverId: number;
+  dayKey: string;          // 'YYYY-MM-DD' WIB saat dibuat
+  plateNumber: string | null; // kendaraan terpilih saat dibuat
+  status: QueueStatus;
+  attempts: number;
+  lastError: string | null;
+  nextAttemptAt: number | null; // epoch ms
+  createdAt: number;       // epoch ms
+}
+
+export interface PhotoQueueItem extends QueueItemBase {
+  kind: 'photo'; // satu-satunya jenis item
+  field: PhotoField;
+  blob: File;              // hasil kompres
+  source: PhotoSource;     // 'camera' | 'gallery'
+  takenAt: string;         // ISO +07:00
+}
+
+export type QueueItem = PhotoQueueItem;
+```
+
+Aturan:
+- **Satu item per field**: foto baru untuk field yang sama mengganti item `pending`/`failed` sebelumnya (foto terbaru yang menang, sama seperti server).
+- Kirim **satu request per item, berurutan** (progres per kotak, risiko 413 kecil).
+- Isi request:
+  - `kind: 'photo'` → file di field-nya. Untuk `fuel_receipt` sertakan `fuel_receipt_uploaded_at = takenAt`.
+  - Sertakan `plate_number = plateNumber` **hanya** bila cache `log` hari ini masih `null` (upload pertama). Setelah log ada, jangan kirim `plate_number`.
+- Sukses (200/201) → hapus item, `queryClient.setQueryData(['today-log', driverId], res.data)`, simpan ke cache offline.
+- Gagal:
+  - `network` / `server` → `pending`, `attempts++`, jeda 5 dtk → 15 dtk → 1 mnt → 5 mnt (maks).
+  - `validation` (422) → `failed`, simpan `lastError` = pesan server; tidak dicoba otomatis. Driver bisa "Ulangi" atau ambil foto baru. Untuk error waktu nota BBM tampilkan juga "Hubungi admin fleet untuk memperbaiki log."
+  - `too_large` (413) → kompres ulang lebih kecil (sisi 1280px, kualitas 0.7) lalu coba sekali lagi; masih gagal → `failed`.
+  - `unauthorized` (401) → hentikan antrean, biarkan item, ke login.
+- **Ganti hari**: sebelum mengirim, item dengan `dayKey` ≠ tanggal WIB sekarang → `expired`, tidak dikirim (kalau dikirim, foto odometer kemarin akan masuk ke log hari ini). Tampilkan "Foto dari {tanggal} tidak bisa dikirim lagi. Hubungi admin fleet." dengan tombol "Hapus".
+- Item milik `driverId` lain diabaikan (dan dibersihkan saat login driver lain).
+- Pemicu proses: item baru masuk, event `online`, aplikasi dibuka, `visibilitychange` ke `visible`, dan timer `nextAttemptAt`. Satu proses berjalan dalam satu waktu (flag in-memory + `navigator.locks.request('upload-queue', …)` bila tersedia, agar dua tab tidak mengirim dobel).
+- Saat aplikasi start, item `uploading` yang tertinggal (aplikasi ditutup di tengah) → kembalikan ke `pending`.
+- Panggil `navigator.storage.persist()` sekali setelah login.
+
+Store + hook:
+- `queueStore.ts`: `list(): Promise<QueueItem[]>`, `enqueue(item)`, `update(id, patch)`, `remove(id)`, `subscribe(listener): () => void`; memberi tahu subscriber setiap perubahan.
+- `useUploadQueue()` (`useSyncExternalStore`): `items`, `pendingCount`, `failedCount`, `retry(id)`, `retryAll()`, `remove(id)`, serta `progress[id]` (0–100, dari `onUploadProgress`, disimpan di memori saja).
+
+`useSlotStates()` menggabungkan `log.photos` + antrean + draf menjadi status per kotak (prioritas: draf > antrean > server):
+
+| Status | Tampilan (sesuai canvas) |
+|---|---|
+| `locked` | abu-abu, garis putus-putus, tidak bisa diketuk (belum pilih kendaraan) |
+| `empty` | putih, garis putus-putus, ikon + label + "Tambah foto"; badge "Opsional" untuk BBM |
+| `draft` | pratinjau lokal + garis tepi kuning `#F59E0B` + badge "Draf" + teks "Belum disimpan · ketuk untuk ganti" |
+| `queued` | pratinjau lokal + label "Menunggu sinyal" (ikon jam, kuning) |
+| `uploading` | pratinjau lokal + progress bar + persen |
+| `failed` | pratinjau lokal + teks merah pesan error + tombol "Ulangi" |
+| `sent` | foto server + centang hijau + "Terkirim". Hanya **Nota BBM** menampilkan jam: "Terkirim · HH.mm" dari `fuel_receipt_uploaded_at` |
+
+Mengetuk kotak `empty` / `draft` / `sent` / `queued` / `failed` membuka `PhotoSourceDrawer` (Kamera / Upload dari galeri) untuk mengisi atau mengganti foto.
+
+`features/report/types.ts`: `type SlotStatus = 'locked' | 'empty' | 'draft' | 'queued' | 'uploading' | 'failed' | 'sent'` dan `interface SlotState { field: PhotoField; status: SlotStatus; previewUrl: string | null; progress?: number; error?: string; sentAt?: string | null }`.
+
+### C.6 Offline
+
+- `useOnlineStatus()` dari `navigator.onLine` + event `online`/`offline`. Jangan hanya mengandalkan ini; `network` error dari axios juga dianggap offline sementara.
+- Header: badge "Online" (titik hijau) atau "Offline" (badge kuning).
+- Banner kuning di kartu kendaraan saat ada item antrean: "**N foto** tersimpan di HP, dikirim otomatis saat ada sinyal." Ketuk → `UploadQueueDrawer`.
+- `UploadQueueDrawer`: daftar item (thumbnail, label, ukuran file, status), tombol "Ulangi" per item gagal, tombol utama "Coba kirim sekarang", teks "Terakhir dicoba HH.mm · dicoba lagi otomatis".
+
+### C.7 Cache offline data server (`shared/lib/offlineCache.ts`)
+
+Tanpa library persist tambahan:
+- Setelah `GET /vehicles`, `GET /activity-logs/today`, dan setiap `POST` sukses, simpan hasil ke idb-keyval: `cache:{driverId}:vehicles`, `cache:{driverId}:today:{dayKey}`.
+- Saat start, isi `useQuery` dengan `initialData` dari cache (`initialDataUpdatedAt` dari waktu simpan) agar layar langsung tampil, lalu refetch saat online.
+- Cache `today` dengan `dayKey` lama diabaikan.
+- Logout / 401 → hapus semua key `cache:{driverId}:*`.
+- TanStack Query: `networkMode: 'offlineFirst'`, `retry` hanya untuk error `network`/`server` (maks 2), `refetchOnWindowFocus: true`.
+
+### C.8 PWA (`vite-plugin-pwa`)
+
+- `registerType: 'prompt'`; tampilkan toast "Versi baru tersedia" + tombol "Muat ulang".
+- Manifest: `name: "Fleet Driver – PB1"`, `short_name: "Fleet Driver"`, `lang: "id"`, `display: "standalone"`, `orientation: "portrait"`, `theme_color: "#C1121F"`, `background_color: "#F4F4F5"`, ikon 192/512 + maskable dari logo PB1.
+- Workbox: precache app shell; `navigateFallback: '/index.html'`. **Jangan** runtime-cache request ke `/api/driver/*` (cache data API ditangani C.7, karena berisi data per driver). Foto (`/storage/*`) boleh `CacheFirst` dengan batas 60 entri / 7 hari.
+- `useInstallPrompt()`: tangkap `beforeinstallprompt`, expose `canInstall` + `promptInstall()`; sembunyikan bila sudah `display-mode: standalone`. Dipakai di kartu "Pasang di HP" (Login) dan item "Pasang aplikasi di HP" (Akun).
+
+### C.9 Tanggal dan waktu (`shared/utils/datetime.ts`)
+
+- Semua tampilan memakai `Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Pontianak' })`: tanggal header "Kamis, 26 November 2026", jam "13.28".
+- `todayKeyWIB()` → `'YYYY-MM-DD'` di Asia/Pontianak.
+- `nowIsoWIB()` → ISO dengan offset `+07:00` (bukan `toISOString()` UTC), untuk `takenAt` / `fuel_receipt_uploaded_at`.
+- Jam HP hanya dipakai sebagai perkiraan; keputusan akhir "hari ini" tetap dari server (tangani 422-nya).
+
+### C.10 Halaman Akun
+
+- Header: foto `driver.photo_url` atau inisial, `fullname`, `@username · Driver`.
+- Grup "Aplikasi": Antrean unggah (badge jumlah) → `UploadQueueDrawer`; Pasang aplikasi di HP; Penyimpanan offline (perkiraan ukuran dari `navigator.storage.estimate()`).
+- Grup "Akun": Keluar (merah) + catatan "Foto yang belum terkirim akan tetap tersimpan di HP ini."
+- Footer: logo PB1 + "CV. Putra Borneo Satu · v{versi dari package.json}".
+
+---
+
+## D. Batasan
+
+- Jangan ubah backend; jangan panggil endpoint selain 5 di bagian B.
+- Jangan set `Content-Type` manual untuk `FormData`; jangan kirim cookie/kredensial.
+- Jangan mengandalkan jam HP untuk "hari ini" kecuali sebagai perkiraan di C.5/C.9.
+- Pesan 422 server ditampilkan apa adanya.
+- Aksesibilitas: `<button>`/`<a>` asli, `<label>` untuk input, `aria-label` pada tombol ikon, kontras teks ≥ 4.5:1.
+- `.env.example` berisi `VITE_API_BASE_URL=http://localhost:8000/api/driver`; deklarasikan tipenya di `src/vite-env.d.ts` (`interface ImportMetaEnv { readonly VITE_API_BASE_URL: string }`).
+- TypeScript `strict`, tanpa `any` (pakai `unknown` + penyempitan tipe). Alias impor `@/` sesuai konfigurasi shadcn.

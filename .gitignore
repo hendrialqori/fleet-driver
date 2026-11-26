@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Env & build PWA
+.env
+dev-dist
+
+# Paket handoff (arsip)
+fleet-driver-handoff.zip
