@@ -1,9 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query"
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
 
+import { PwaUpdater } from "@/components/PwaUpdater"
 import { Toaster } from "@/components/ui/sonner"
 import { AccountPage } from "@/features/account"
-import { GuestRoute, LoginForm, ProtectedRoute } from "@/features/auth"
+import { GuestRoute, LoginPage, ProtectedRoute } from "@/features/auth"
 import { ReportPage } from "@/features/report"
 import { ServicePage } from "@/features/service"
 import { AuthLayout } from "@/layouts/AuthLayout"
@@ -16,7 +17,7 @@ const router = createBrowserRouter([
     children: [
       {
         element: <AuthLayout />,
-        children: [{ path: "/login", element: <LoginForm /> }],
+        children: [{ path: "/login", element: <LoginPage /> }],
       },
     ],
   },
@@ -41,6 +42,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
       <Toaster theme="light" position="top-center" />
+      <PwaUpdater />
     </QueryClientProvider>
   )
 }

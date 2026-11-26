@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 
 import type { ApiError } from "@/shared/lib/api"
+import { hydrateOfflineCache } from "@/shared/lib/offlineCache"
 import { queryClient } from "@/shared/lib/queryClient"
 import type { LoginRequest, LoginResponse } from "@/shared/types/api"
 
@@ -25,6 +26,9 @@ export function useLogin() {
       saveLogin(res)
       queryClient.setQueryData(meQueryKey, { driver: res.driver })
       for (const handler of loginHandlers) handler(res)
+      // Minta penyimpanan persisten agar antrean/cache tidak dihapus browser.
+      void navigator.storage?.persist?.().catch(() => false)
+      void hydrateOfflineCache(res.driver.id)
     },
   })
 }

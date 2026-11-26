@@ -9,5 +9,4 @@ export {
   setupUploadQueue,
   type NewQueuePhoto,
 } from "./services/queueActions"
-export { onUploaded } from "./services/queueProcessor"
 export type { QueueItem, QueueStatus } from "./types"

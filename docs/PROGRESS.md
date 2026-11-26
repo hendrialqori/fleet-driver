@@ -10,7 +10,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 | 3 — Kendaraan + laporan (tampilan) | ☑ | features/vehicle (vehicleApi, useVehicles, useSelectedVehicle, useVehicleLock, VehicleCard, VehicleThumb, VehiclePickerDrawer/Body), features/report (reportApi, useTodayLog, useSlotStates, constants, utils, PhotoGrid, PhotoSlot(+Preview/Status), ReportStatus, EmptyVehicleCard, ReportSkeleton, ReportPage). E2E 22/22 lolos |
 | 4 — Ambil foto + draf + Simpan | ☑ | shared/lib/idb.ts, shared/hooks/useObjectUrls.ts, report: draftStore, useDrafts, usePhotoPicker, usePhotoCapture, useDraftMaintenance, PhotoSourceDrawer(+Option), PhotoViewer, SaveBar; upload-queue/services/uploadApi.ts; titik kuning BottomNav. commitAll sementara POST langsung. E2E 31/31 lolos |
 | 5 — Antrean upload | ☑ | upload-queue: types, queueStore (IDB + BroadcastChannel), queueProcessor (locks, backoff, 401/422/413/5xx/network/kedaluwarsa, abort saat offline), queueActions, uploadProgress, useUploadQueue, useQueueRunner, OfflineBanner, UploadQueueDrawer(+ItemRow); commitAll → enqueue; useSlotStates server+antrean+draf. E2E 43/43 (semua skenario Antrean di checklist) + regresi Fase 2–4 lolos |
-| 6 — Cache offline + PWA | ☐ | |
+| 6 — Cache offline + PWA | ☑ | shared/lib/offlineCache.ts (+hydrate di main.tsx), initialData vehicles & today-log, vite-plugin-pwa (manifest, precache, runtime cache foto), components/PwaUpdater.tsx, shared/hooks/useInstallPrompt.ts, auth/LoginPage + InstallAppCard, storage.persist(). E2E di build produksi 23/23: installable, mode pesawat dengan data terakhir, antrean bertahan offline, toast versi baru |
 | 7 — Akun + rapikan | ☐ | |
 
 ## Keputusan kecil selama pengerjaan
@@ -48,6 +48,12 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 5: item network/5xx yang sudah dicoba tampil di drawer sebagai "Gagal N× · <alasan>" + Ulangi (sesuai desain 06), statusnya tetap `pending`. Banner: kuning bila ada item menunggu; merah "N foto gagal dikirim" bila hanya ada gagal/kedaluwarsa.
 - Fase 5: sebelum log ada, kendaraan di kartu diambil dari item antrean hari ini (sudah terkunci) lalu pilihan driver. Progres N dari 4 = server + item antrean hari ini (tidak termasuk kedaluwarsa).
 - Fase 5: `crypto.randomUUID` hanya di secure context → `shared/utils/id.ts` punya cadangan `getRandomValues` (tes via IP LAN http).
+- Fase 6: `shared/lib/offlineCache.ts` memuat cache driver dari IndexedDB ke memori **sebelum render pertama** (`main.tsx`), karena `initialData` TanStack Query harus sinkron. Disimpan setelah GET vehicles/today dan setiap POST sukses (di queueProcessor). Cache `today` hari lain dihapus saat hydrate. Logout/401 → `clearDriverCache(driverId)` langsung di `endSession()` (mekanisme `onSessionEnd` dihapus karena tidak dipakai lagi).
+- Fase 6: vite-plugin-pwa `registerType: 'prompt'`, `injectRegister: false`, registrasi via `virtual:pwa-register/react` di `components/PwaUpdater.tsx` (toast "Versi baru tersedia" + "Muat ulang", cek update tiap 1 jam). `clientsClaim: true` agar instal pertama langsung mengontrol halaman (foto ikut ter-cache); update tetap menunggu tombol Muat ulang.
+- Fase 6: precache app shell tanpa font Noto Serif & subset Figtree non-latin. `navigateFallbackDenylist` untuk `/api/` & `/storage/`. Runtime cache hanya `/storage/*` (CacheFirst, 60 entri / 7 hari, status 0/200 karena gambar lintas origin = opaque). `/api/driver/*` tidak pernah di-cache SW (diverifikasi).
+- Fase 6: `useInstallPrompt` (shared/hooks) menangkap `beforeinstallprompt` di level modul; kartu "Pasang di HP" di Login (`LoginPage` = LoginForm + InstallAppCard) hanya tampil bila bisa dipasang.
+- Fase 6: `navigator.storage.persist()` dipanggil sekali setelah login sukses.
+- Fase 6: bundle JS ±646 KB (207 KB gzip) memicu peringatan ukuran chunk Vite — tidak ada library yang ter-bundle utuh; dibiarkan (di-precache SW).
 
 ## Belum beres / perlu dicek user
 
@@ -55,3 +61,5 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 2 (tes manual dengan backend asli): login benar/salah, rate limit 5x, akun nonaktif → 401 → login. Sudah lolos terhadap mock API, belum terhadap Laravel asli (CORS `api/*` perlu mengizinkan origin frontend).
 - Fase 4 (tes manual di HP): kamera asli (`capture=environment`) dan pemilih galeri Android — di uji otomatis file disuntikkan langsung ke input.
 - Fase 5: skenario "tutup app lalu buka lagi saat offline" butuh cache offline + service worker (Fase 6) — antrean di IndexedDB sudah terbukti bertahan; tampilan laporan offline diuji di Fase 6.
+- Fase 6 (tes manual di HP): pasang dari Chrome Android, ikon & splash merah PB1, mode pesawat. Service worker butuh HTTPS atau localhost — untuk tes via IP LAN pakai `chrome://inspect` port forwarding atau tunnel HTTPS.
+- iOS Safari tidak punya `beforeinstallprompt`: kartu "Pasang di HP" tidak muncul di iPhone (pasang manual lewat Share → Add to Home Screen).

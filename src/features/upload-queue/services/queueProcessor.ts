@@ -1,5 +1,6 @@
 import { getValidAuth } from "@/features/auth"
 import { isApiError, toApiError } from "@/shared/lib/api"
+import { cacheKeys, saveCache } from "@/shared/lib/offlineCache"
 import { queryClient } from "@/shared/lib/queryClient"
 import { queryKeys } from "@/shared/lib/queryKeys"
 import { fetchTodayLog } from "@/shared/lib/todayLogApi"
@@ -24,15 +25,6 @@ export const backoffDelay = (attempts: number) =>
 
 export const expiredMessage = (dayKey: string) =>
   `Foto dari ${formatDayKey(dayKey)} tidak bisa dikirim lagi. Hubungi admin fleet.`
-
-type UploadedHandler = (driverId: number, res: TodayLogResponse) => void
-const uploadedHandlers = new Set<UploadedHandler>()
-
-/** Dipanggil setiap foto sukses terkirim (mis. simpan cache offline). */
-export function onUploaded(handler: UploadedHandler): () => void {
-  uploadedHandlers.add(handler)
-  return () => uploadedHandlers.delete(handler)
-}
 
 let running = false
 let rerun = false
@@ -147,7 +139,7 @@ async function sendItem(item: QueueItem, driverId: number): Promise<Outcome> {
     )
     queryClient.setQueryData(queryKeys.todayLog(driverId), res)
     await remove(item.id)
-    for (const handler of uploadedHandlers) handler(driverId, res)
+    saveCache(cacheKeys.today(driverId, item.dayKey), res)
     return "next"
   } catch (raw) {
     const error = isApiError(raw) ? raw : toApiError(raw)

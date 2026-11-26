@@ -1,28 +1,18 @@
 import { configureApiAuth } from "@/shared/lib/api"
+import { clearDriverCache } from "@/shared/lib/offlineCache"
 import { queryClient } from "@/shared/lib/queryClient"
 
 import { clearAuth, getStoredAuth, getToken } from "./tokenStorage"
 
-// Siklus hidup sesi. Fitur lain bisa mendaftarkan pembersihan tambahan
-// (mis. cache offline per driver) lewat `onSessionEnd`. Antrean upload TIDAK
-// dihapus saat sesi berakhir (SPEC C.6).
-
-type SessionEndHandler = (driverId: number) => void
-const sessionEndHandlers = new Set<SessionEndHandler>()
-
-export function onSessionEnd(handler: SessionEndHandler): () => void {
-  sessionEndHandlers.add(handler)
-  return () => sessionEndHandlers.delete(handler)
-}
+// Siklus hidup sesi. Antrean upload & draf TIDAK dihapus saat sesi berakhir
+// (SPEC C.6); cache data server per driver dihapus (SPEC C.7).
 
 /** Hapus token + cache data driver. ProtectedRoute lalu mengarahkan ke /login. */
 export function endSession() {
   const driverId = getStoredAuth()?.driver.id
   clearAuth()
   queryClient.clear()
-  if (driverId !== undefined) {
-    for (const handler of sessionEndHandlers) handler(driverId)
-  }
+  if (driverId !== undefined) void clearDriverCache(driverId)
 }
 
 export const logout = endSession
