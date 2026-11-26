@@ -1,10 +1,8 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react"
 
 import { useAuth } from "@/features/auth"
-import { postPhoto } from "@/features/upload-queue"
-import { queryClient } from "@/shared/lib/queryClient"
-import { queryKeys } from "@/shared/lib/queryKeys"
-import type { PhotoField, TodayLogResponse } from "@/shared/types/api"
+import { enqueuePhoto, flushQueue } from "@/features/upload-queue"
+import type { PhotoField } from "@/shared/types/api"
 import type { PhotoSource } from "@/shared/types/photo"
 import { PHOTO_FIELD_ORDER } from "@/shared/types/photo"
 import { todayKeyWIB } from "@/shared/utils/datetime"
@@ -24,9 +22,8 @@ export interface NewDraft {
 }
 
 export interface CommitOptions {
-  /** Kendaraan terpilih; hanya dikirim bila log hari ini masih `null`. */
+  /** Kendaraan saat Simpan; dikirim antrean hanya bila log hari ini masih `null`. */
   plate: string | null
-  onProgress?: (field: PhotoField, percent: number) => void
 }
 
 export function useDrafts() {
@@ -60,33 +57,32 @@ export function useDrafts() {
   )
 
   /**
-   * SEMENTARA (Fase 4): kirim setiap draf langsung, satu request per foto,
-   * berurutan. Fase 5 menggantinya dengan `enqueue()`.
+   * Simpan Perubahan: semua draf masuk antrean upload sekaligus, lalu draf
+   * dihapus dan antrean diproses (online maupun offline). Mengembalikan
+   * jumlah foto yang masuk antrean.
    */
   const commitAll = useCallback(
-    async ({ plate, onProgress }: CommitOptions): Promise<number> => {
-      const key = queryKeys.todayLog(driverId)
-      let sent = 0
+    async ({ plate }: CommitOptions): Promise<number> => {
+      let count = 0
       for (const field of PHOTO_FIELD_ORDER) {
         const draft = drafts[field]
         if (!draft) continue
-        const current = queryClient.getQueryData<TodayLogResponse>(key)
-        const res = await postPhoto(
-          {
-            field,
-            blob: draft.blob,
-            takenAt: draft.takenAt,
-            plateNumber: current?.log ? undefined : plate,
-          },
-          (pct) => onProgress?.(field, pct)
-        )
-        queryClient.setQueryData(key, res)
+        await enqueuePhoto({
+          driverId: draft.driverId,
+          dayKey: draft.dayKey,
+          plateNumber: plate,
+          field,
+          blob: draft.blob,
+          source: draft.source,
+          takenAt: draft.takenAt,
+        })
         await removeDraft(draft.driverId, draft.dayKey, field)
-        sent++
+        count++
       }
-      return sent
+      if (count > 0) void flushQueue()
+      return count
     },
-    [driverId, drafts]
+    [drafts]
   )
 
   return { drafts, count, setDraft, discardDraft, commitAll }

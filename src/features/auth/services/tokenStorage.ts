@@ -127,14 +127,30 @@ function handleStorage(event: StorageEvent) {
   if (event.key === STORAGE_KEY || event.key === null) emit()
 }
 
+// Token bisa dihapus manual (DevTools) tanpa event `storage` di tab yang sama:
+// periksa ulang saat aplikasi kembali aktif atau online.
+function recheck() {
+  if (readRaw() !== cachedRaw) emit()
+}
+const RECHECK_EVENTS = ["focus", "online", "pageshow"] as const
+function handleVisibility() {
+  if (document.visibilityState === "visible") recheck()
+}
+
 export function subscribeAuth(listener: Listener): () => void {
-  if (listeners.size === 0) window.addEventListener("storage", handleStorage)
+  if (listeners.size === 0) {
+    window.addEventListener("storage", handleStorage)
+    for (const e of RECHECK_EVENTS) window.addEventListener(e, recheck)
+    document.addEventListener("visibilitychange", handleVisibility)
+  }
   listeners.add(listener)
   scheduleExpiry(getStoredAuth())
   return () => {
     listeners.delete(listener)
     if (listeners.size === 0) {
       window.removeEventListener("storage", handleStorage)
+      for (const e of RECHECK_EVENTS) window.removeEventListener(e, recheck)
+      document.removeEventListener("visibilitychange", handleVisibility)
       clearTimeout(expiryTimer)
     }
   }

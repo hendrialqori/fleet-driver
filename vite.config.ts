@@ -19,4 +19,7 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
+  server: {
+    allowedHosts: ["debatable-overnight-enjoyer.ngrok-free.dev"]
+  }
 })

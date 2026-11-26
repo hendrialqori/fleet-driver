@@ -2,7 +2,12 @@ import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { useAuth } from "@/features/auth"
+import {
+  OfflineBanner,
+  UploadQueueDrawer,
+  useUploadQueue,
+  type QueueItem,
+} from "@/features/upload-queue"
 import {
   useSelectedVehicle,
   useVehicleLock,
@@ -11,10 +16,10 @@ import {
   VehiclePickerDrawer,
 } from "@/features/vehicle"
 import { useObjectUrls } from "@/shared/hooks/useObjectUrls"
-import { isApiError } from "@/shared/lib/api"
-import { queryClient } from "@/shared/lib/queryClient"
-import { queryKeys } from "@/shared/lib/queryKeys"
-import type { PhotoField, TodayLogResponse } from "@/shared/types/api"
+import { isOnline } from "@/shared/lib/networkStatus"
+import type { PhotoField } from "@/shared/types/api"
+import { PHOTO_FIELD_ORDER } from "@/shared/types/photo"
+import { todayKeyWIB } from "@/shared/utils/datetime"
 
 import { PHOTO_FIELD_META } from "../constants"
 import { useDrafts } from "../hooks/useDrafts"
@@ -22,7 +27,7 @@ import { usePhotoCapture } from "../hooks/usePhotoCapture"
 import { usePhotoPicker } from "../hooks/usePhotoPicker"
 import { useSlotStates, type QueueSlotInfo } from "../hooks/useSlotStates"
 import { useTodayLog } from "../hooks/useTodayLog"
-import { countFilled, fuelPairWarning } from "../utils"
+import { countFilled, fuelPairWarning, type PhotoPresence } from "../utils"
 import { EmptyVehicleCard } from "./EmptyVehicleCard"
 import { PhotoGrid } from "./PhotoGrid"
 import { PhotoSourceDrawer } from "./PhotoSourceDrawer"
@@ -31,16 +36,8 @@ import { ReportSkeleton } from "./ReportSkeleton"
 import { ReportStatus } from "./ReportStatus"
 import { SaveBar } from "./SaveBar"
 
-const EMPTY_PRESENCE: Record<PhotoField, null> = {
-  odometer_start: null,
-  odometer_end: null,
-  fuel_from_zero: null,
-  fuel_receipt: null,
-}
-
-/** Laporan hari ini (SPEC C.2 langkah 3–4). */
+/** Laporan hari ini (SPEC C.2 langkah 3–4, C.5). */
 export function ReportPage() {
-  const driverId = useAuth()?.driver.id ?? 0
   const logQuery = useTodayLog()
   const vehiclesQuery = useVehicles()
   const { plate: selectedPlate, setPlate } = useSelectedVehicle()
@@ -51,17 +48,15 @@ export function ReportPage() {
     discardDraft,
     commitAll,
   } = useDrafts()
+  const queue = useUploadQueue()
   const { capture } = usePhotoCapture(setDraft)
 
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [queueOpen, setQueueOpen] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(false)
   const [activeField, setActiveField] = useState<PhotoField | null>(null)
   const [viewerField, setViewerField] = useState<PhotoField | null>(null)
   const [saving, setSaving] = useState(false)
-  const [uploading, setUploading] = useState<{
-    field: PhotoField
-    progress: number
-  } | null>(null)
 
   // Field tujuan file yang dipilih (input file ada di luar drawer).
   const pickFieldRef = useRef<PhotoField | null>(null)
@@ -71,47 +66,82 @@ export function ReportPage() {
   })
 
   const log = logQuery.data?.log ?? null
-  const { locked } = useVehicleLock({ hasLog: log !== null, queuedToday: 0 })
+  const { locked } = useVehicleLock({
+    hasLog: log !== null,
+    queuedToday: queue.todayCount,
+  })
 
-  // Kendaraan: dari log bila ada (terkunci), selain itu pilihan driver.
-  const plate = log ? log.plate_number : selectedPlate
+  // Item antrean hari ini per field (yang terbaru menang).
+  const queueByField = useMemo(() => {
+    const today = todayKeyWIB()
+    const map: Partial<Record<PhotoField, QueueItem>> = {}
+    for (const item of queue.items) {
+      if (item.dayKey !== today || item.status === "expired") continue
+      const prev = map[item.field]
+      if (!prev || prev.createdAt < item.createdAt) map[item.field] = item
+    }
+    return map
+  }, [queue.items])
+
+  // Kendaraan: dari log bila ada; sebelum log ada, dari antrean (sudah
+  // terkunci) atau pilihan driver.
+  const queuedPlate =
+    PHOTO_FIELD_ORDER.map((f) => queueByField[f]?.plateNumber).find(Boolean) ??
+    null
+  const plate = log ? log.plate_number : (queuedPlate ?? selectedPlate)
   const vehicle = plate
     ? vehiclesQuery.data?.find((v) => v.plate_number === plate)
     : undefined
-  const slotsLocked = !log && !selectedPlate
+  const slotsLocked = !log && !plate
 
-  // Pratinjau lokal draf.
+  // Pratinjau lokal: draf + antrean.
   const draftBlobs = useMemo(() => {
     const map: Partial<Record<PhotoField, Blob>> = {}
-    for (const [field, draft] of Object.entries(drafts)) {
-      map[field as PhotoField] = draft.blob
+    for (const field of PHOTO_FIELD_ORDER) {
+      const blob = drafts[field]?.blob
+      if (blob) map[field] = blob
     }
     return map
   }, [drafts])
+  const queueBlobs = useMemo(() => {
+    const map: Partial<Record<PhotoField, Blob>> = {}
+    for (const field of PHOTO_FIELD_ORDER) {
+      const blob = queueByField[field]?.blob
+      if (blob) map[field] = blob
+    }
+    return map
+  }, [queueByField])
   const draftUrls = useObjectUrls(draftBlobs)
+  const queueUrls = useObjectUrls(queueBlobs)
 
   const draftSlots = useMemo(() => {
     const map: Partial<Record<PhotoField, string | null>> = {}
-    for (const field of Object.keys(drafts) as PhotoField[]) {
-      if (uploading?.field === field) continue
+    for (const field of Object.keys(draftBlobs) as PhotoField[]) {
       map[field] = draftUrls[field] ?? null
     }
     return map
-  }, [drafts, draftUrls, uploading])
+  }, [draftBlobs, draftUrls])
 
-  // SEMENTARA (Fase 4): foto yang sedang dikirim langsung.
   const queueSlots = useMemo(() => {
     const map: Partial<Record<PhotoField, QueueSlotInfo>> = {}
-    if (uploading) {
-      map[uploading.field] = {
-        id: "inflight",
-        status: "uploading",
-        previewUrl: draftUrls[uploading.field] ?? null,
-        progress: uploading.progress,
+    for (const field of PHOTO_FIELD_ORDER) {
+      const item = queueByField[field]
+      if (!item) continue
+      map[field] = {
+        id: item.id,
+        status:
+          item.status === "uploading"
+            ? "uploading"
+            : item.status === "failed"
+              ? "failed"
+              : "queued",
+        previewUrl: queueUrls[field] ?? null,
+        progress: queue.progress[item.id],
+        error: item.lastError ?? undefined,
       }
     }
     return map
-  }, [uploading, draftUrls])
+  }, [queueByField, queueUrls, queue.progress])
 
   const slots = useSlotStates({
     log,
@@ -119,7 +149,21 @@ export function ReportPage() {
     drafts: draftSlots,
     queue: queueSlots,
   })
-  const filled = countFilled(log?.photos ?? EMPTY_PRESENCE)
+
+  // Terisi = foto server + antrean (draf tidak dihitung).
+  const presence = useMemo(() => {
+    const p: PhotoPresence = {
+      odometer_start: null,
+      odometer_end: null,
+      fuel_from_zero: null,
+      fuel_receipt: null,
+    }
+    for (const field of PHOTO_FIELD_ORDER) {
+      p[field] = log?.photos[field] ?? queueByField[field] ?? null
+    }
+    return p
+  }, [log, queueByField])
+  const filled = countFilled(presence)
 
   const activeSlot = slots.find((s) => s.field === activeField)
   const viewerSlot = slots.find((s) => s.field === viewerField)
@@ -145,23 +189,21 @@ export function ReportPage() {
   async function handleSave() {
     if (saving || draftCount === 0) return
     setSaving(true)
+    // Kelengkapan setelah Simpan: server + antrean + draf yang akan masuk.
+    const after: PhotoPresence = { ...presence }
+    for (const field of Object.keys(drafts) as PhotoField[]) after[field] = true
     try {
-      await commitAll({
-        plate: selectedPlate,
-        onProgress: (field, progress) => setUploading({ field, progress }),
-      })
-      toast.success("Foto disimpan")
-      const latest = queryClient.getQueryData<TodayLogResponse>(
-        queryKeys.todayLog(driverId)
-      )?.log
-      const warning = latest ? fuelPairWarning(latest.photos) : null
-      if (warning) toast.warning(warning)
-    } catch (error) {
-      toast.error(
-        isApiError(error) ? error.message : "Foto gagal disimpan. Coba lagi."
+      await commitAll({ plate })
+      toast.success(
+        isOnline()
+          ? "Foto disimpan"
+          : "Foto disimpan di HP, dikirim saat ada sinyal"
       )
+      const warning = fuelPairWarning(after)
+      if (warning) toast.warning(warning)
+    } catch {
+      toast.error("Foto gagal disimpan di HP. Coba lagi.")
     } finally {
-      setUploading(null)
       setSaving(false)
     }
   }
@@ -189,10 +231,21 @@ export function ReportPage() {
     )
   }
 
+  const banner = (
+    <OfflineBanner
+      pendingCount={queue.pendingCount}
+      problemCount={queue.failedCount + queue.expiredCount}
+      onOpen={() => setQueueOpen(true)}
+    />
+  )
+
   return (
     <div className="relative -mt-12 flex flex-1 flex-col gap-6 px-4">
       {slotsLocked ? (
-        <EmptyVehicleCard onPick={() => setPickerOpen(true)} />
+        <div className="overflow-hidden rounded-2xl">
+          {banner}
+          <EmptyVehicleCard onPick={() => setPickerOpen(true)} />
+        </div>
       ) : (
         <VehicleCard
           plate={plate}
@@ -200,6 +253,7 @@ export function ReportPage() {
           photoUrl={vehicle?.photo_url}
           locked={locked}
           onChange={() => setPickerOpen(true)}
+          banner={banner}
         >
           <ReportStatus filled={filled} />
         </VehicleCard>
@@ -208,13 +262,16 @@ export function ReportPage() {
       <PhotoGrid
         slots={slots}
         locked={slotsLocked}
-        onOpen={saving ? undefined : openSource}
+        onOpen={openSource}
+        onRetry={(slot) => {
+          if (slot.queueItemId) void queue.retry(slot.queueItemId)
+        }}
       />
 
       {!slotsLocked && (
         <SaveBar
           draftCount={draftCount}
-          queuedCount={0}
+          queuedCount={queue.pendingCount}
           saving={saving}
           onSave={handleSave}
         />
@@ -251,6 +308,8 @@ export function ReportPage() {
         title={viewerField ? PHOTO_FIELD_META[viewerField].label : ""}
         onClose={() => setViewerField(null)}
       />
+
+      <UploadQueueDrawer open={queueOpen} onOpenChange={setQueueOpen} />
 
       {!locked && (
         <VehiclePickerDrawer

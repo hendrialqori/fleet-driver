@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from "react-router"
 
 import { useDraftMaintenance, useDrafts } from "@/features/report"
+import { useQueueRunner } from "@/features/upload-queue"
 
 import { AppHeader } from "./AppHeader"
 import { BottomNav } from "./BottomNav"
@@ -11,6 +12,7 @@ export function MainLayout() {
   const isReport = pathname === "/"
   const { count: draftCount } = useDrafts()
   useDraftMaintenance()
+  useQueueRunner()
 
   return (
     <div className="flex min-h-svh flex-col bg-zinc-100 text-zinc-900">

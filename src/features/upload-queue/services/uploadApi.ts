@@ -16,7 +16,8 @@ export interface PhotoUpload {
  */
 export async function postPhoto(
   upload: PhotoUpload,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  signal?: AbortSignal
 ): Promise<TodayLogResponse> {
   const form = new FormData()
   if (upload.plateNumber) form.append("plate_number", upload.plateNumber)
@@ -25,6 +26,7 @@ export async function postPhoto(
     form.append("fuel_receipt_uploaded_at", upload.takenAt)
   }
   const res = await api.post<TodayLogResponse>("/activity-logs/today", form, {
+    signal,
     onUploadProgress: (event) => {
       if (onProgress && event.total) {
         onProgress(Math.min(100, (event.loaded / event.total) * 100))

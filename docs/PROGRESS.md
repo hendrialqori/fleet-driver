@@ -9,7 +9,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 | 2 — Auth + routing + layout | ☑ | features/auth (tokenStorage, authApi, session, useAuth/useLogin/useSession, LoginForm, Protected/GuestRoute, DriverAvatar), layouts/{Auth,Main}Layout + AppHeader + BottomNav, features/service, App.tsx router. E2E (mock API + Chrome headless) 22/22 lolos |
 | 3 — Kendaraan + laporan (tampilan) | ☑ | features/vehicle (vehicleApi, useVehicles, useSelectedVehicle, useVehicleLock, VehicleCard, VehicleThumb, VehiclePickerDrawer/Body), features/report (reportApi, useTodayLog, useSlotStates, constants, utils, PhotoGrid, PhotoSlot(+Preview/Status), ReportStatus, EmptyVehicleCard, ReportSkeleton, ReportPage). E2E 22/22 lolos |
 | 4 — Ambil foto + draf + Simpan | ☑ | shared/lib/idb.ts, shared/hooks/useObjectUrls.ts, report: draftStore, useDrafts, usePhotoPicker, usePhotoCapture, useDraftMaintenance, PhotoSourceDrawer(+Option), PhotoViewer, SaveBar; upload-queue/services/uploadApi.ts; titik kuning BottomNav. commitAll sementara POST langsung. E2E 31/31 lolos |
-| 5 — Antrean upload | ☐ | |
+| 5 — Antrean upload | ☑ | upload-queue: types, queueStore (IDB + BroadcastChannel), queueProcessor (locks, backoff, 401/422/413/5xx/network/kedaluwarsa, abort saat offline), queueActions, uploadProgress, useUploadQueue, useQueueRunner, OfflineBanner, UploadQueueDrawer(+ItemRow); commitAll → enqueue; useSlotStates server+antrean+draf. E2E 43/43 (semua skenario Antrean di checklist) + regresi Fase 2–4 lolos |
 | 6 — Cache offline + PWA | ☐ | |
 | 7 — Akun + rapikan | ☐ | |
 
@@ -39,9 +39,19 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 4: alur ambil foto di `usePhotoCapture` (validasi tipe → takenAt → kompres → draf). Galeri: `lastModified` dipakai bila hari ini (WIB) dan tidak di masa depan; selain itu waktu sekarang + toast peringatan.
 - Fase 4: "Lihat foto" memakai `<dialog>` asli layar penuh (`PhotoViewer`). Input file memakai `sr-only` (bukan `hidden`) agar `.click()` aman di Safari iOS.
 - Fase 4: SaveBar `sticky` tepat di atas BottomNav; hanya tampil setelah kendaraan dipilih / log ada.
+- Fase 5: satu proses antrean per waktu = flag memori + `navigator.locks.request('upload-queue')`; setelah lock didapat item **dibaca ulang dari IndexedDB** (bukan snapshot memori) sehingga dua tab tidak mengirim dobel. Item `uploading` yang ditemukan pemegang lock = tertinggal → dikembalikan `pending`. Perubahan antrean disiarkan ke tab lain via `BroadcastChannel`.
+- Fase 5: network/5xx → `pending`, attempts++, backoff 5 dtk → 15 dtk → 1 mnt → 5 mnt, putaran berhenti (timer menjadwalkan ulang). 422 → `failed` + pesan server (+ "Hubungi admin fleet untuk memperbaiki log." untuk `fuel_receipt_uploaded_at`), lanjut item berikutnya. 413 → kompres ulang 1280px/0.7 sekali (`shrunk`), gagal lagi → `failed`. 401 → item kembali `pending`, berhenti; interceptor ke /login.
+- Fase 5: tambahan field item `lastAttemptAt` (untuk "Terakhir dicoba HH.mm") dan `shrunk` (413 sekali).
+- Fase 5: `plate_number` diputuskan saat kirim: hanya bila cache `today-log` masih `null`; bila cache belum ada, `GET /activity-logs/today` dulu (`fetchTodayLog` dipindah ke `shared/lib/todayLogApi.ts` agar dipakai report + antrean).
+- Fase 5: event `offline` membatalkan upload yang sedang berjalan (AbortController) → item langsung `pending`, tidak menunggu timeout 60 dtk.
+- Fase 5: auth store memeriksa ulang localStorage saat `focus`/`visibilitychange`/`online`/`pageshow` (token yang dihapus manual di tab yang sama tidak memicu event `storage`).
+- Fase 5: item network/5xx yang sudah dicoba tampil di drawer sebagai "Gagal N× · <alasan>" + Ulangi (sesuai desain 06), statusnya tetap `pending`. Banner: kuning bila ada item menunggu; merah "N foto gagal dikirim" bila hanya ada gagal/kedaluwarsa.
+- Fase 5: sebelum log ada, kendaraan di kartu diambil dari item antrean hari ini (sudah terkunci) lalu pilihan driver. Progres N dari 4 = server + item antrean hari ini (tidak termasuk kedaluwarsa).
+- Fase 5: `crypto.randomUUID` hanya di secure context → `shared/utils/id.ts` punya cadangan `getRandomValues` (tes via IP LAN http).
 
 ## Belum beres / perlu dicek user
 
 - `npm audit`: 4 peringatan *moderate* dari `workbox-build` (dependensi `vite-plugin-pwa`, hanya saat build). Perbaikan otomatis menurunkan versi plugin → tidak dijalankan.
 - Fase 2 (tes manual dengan backend asli): login benar/salah, rate limit 5x, akun nonaktif → 401 → login. Sudah lolos terhadap mock API, belum terhadap Laravel asli (CORS `api/*` perlu mengizinkan origin frontend).
 - Fase 4 (tes manual di HP): kamera asli (`capture=environment`) dan pemilih galeri Android — di uji otomatis file disuntikkan langsung ke input.
+- Fase 5: skenario "tutup app lalu buka lagi saat offline" butuh cache offline + service worker (Fase 6) — antrean di IndexedDB sudah terbukti bertahan; tampilan laporan offline diuji di Fase 6.
