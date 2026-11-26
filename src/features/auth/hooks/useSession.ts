@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
 import { useEffect } from "react"
 
+import { queryKeys } from "@/shared/lib/queryKeys"
 import type { Driver } from "@/shared/types/api"
 
 import { fetchMe } from "../services/authApi"
 import { updateStoredDriver } from "../services/tokenStorage"
 import { useAuth } from "./useAuth"
 
-export const meQueryKey = ["me"] as const
+export const meQueryKey = queryKeys.me
 
 /**
  * Driver yang sedang login. Data dari localStorage tampil segera, lalu

@@ -7,7 +7,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 | 0 — Setup | ☑ | Scaffold preset `b5AxXB7xfE` (base-nova, Base UI, font Figtree), dependensi + komponen shadcn, `--primary` merah, `.env`, `vite-env.d.ts`, `__APP_VERSION__` |
 | 1 — Fondasi `shared/` | ☑ | `shared/types/api.ts`, `shared/lib/{api,queryClient,networkStatus}.ts`, `shared/utils/{datetime,compressImage}.ts`, `shared/hooks/useOnlineStatus.ts`. Diuji otomatis: datetime di Node (beberapa TZ, batas tengah malam WIB), compressImage di Chrome headless |
 | 2 — Auth + routing + layout | ☑ | features/auth (tokenStorage, authApi, session, useAuth/useLogin/useSession, LoginForm, Protected/GuestRoute, DriverAvatar), layouts/{Auth,Main}Layout + AppHeader + BottomNav, features/service, App.tsx router. E2E (mock API + Chrome headless) 22/22 lolos |
-| 3 — Kendaraan + laporan (tampilan) | ☐ | |
+| 3 — Kendaraan + laporan (tampilan) | ☑ | features/vehicle (vehicleApi, useVehicles, useSelectedVehicle, useVehicleLock, VehicleCard, VehicleThumb, VehiclePickerDrawer/Body), features/report (reportApi, useTodayLog, useSlotStates, constants, utils, PhotoGrid, PhotoSlot(+Preview/Status), ReportStatus, EmptyVehicleCard, ReportSkeleton, ReportPage). E2E 22/22 lolos |
 | 4 — Ambil foto + draf + Simpan | ☐ | |
 | 5 — Antrean upload | ☐ | |
 | 6 — Cache offline + PWA | ☐ | |
@@ -28,6 +28,11 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 2: auth sebagai store `useSyncExternalStore` di `tokenStorage.ts` (+ timer saat token kedaluwarsa, event `storage` antar tab). `endSession()` = hapus token + `queryClient.clear()` + handler `onSessionEnd` (dipakai cache offline di Fase 6). `onLogin` untuk fitur lain (bersihkan antrean driver lain di Fase 5).
 - Fase 2: 422 login ditampilkan di bawah field `username`/`password`; error lain (jaringan/server) di bawah tombol Masuk.
 - Uji otomatis memakai mock API lokal (meniru SPEC B) + Chrome headless; tidak ada file uji di repo (tidak menambah dependensi).
+- Fase 3: `useVehicleLock({ hasLog, queuedToday })` menerima status dari pemanggil (ReportPage) — bukan tanpa argumen seperti SPEC — supaya `features/vehicle` tidak mengimpor balik `report`/`upload-queue` (hindari impor melingkar). Hasilnya tetap `{ locked }`.
+- Fase 3: query key di `shared/lib/queryKeys.ts`; `PhotoSource`, label & urutan field foto di `shared/types/photo.ts` (dipakai report + upload-queue tanpa saling impor). `report/types.ts` me-re-export `PhotoSource`, `report/constants.ts` tetap punya `PHOTO_FIELDS` (label, ikon, wajib, hint).
+- Fase 3: sebelum terkunci, kartu kendaraan menampilkan tombol "Ganti" (desain hanya menunjukkan versi terkunci). Saat terkunci: badge "Terkunci", drawer tidak dirender.
+- Fase 3: judul grid selalu "Foto hari ini" (catatan HANDOFF), kanan: "Terkunci sampai kendaraan dipilih" / "Kamera atau galeri".
+- Fase 3: `cleanupSelectedPlates()` disiapkan untuk menghapus pilihan kendaraan hari lama (dipanggil saat start di Fase 5/6).
 
 ## Belum beres / perlu dicek user
 
