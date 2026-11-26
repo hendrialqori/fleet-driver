@@ -1,8 +1,47 @@
+import { QueryClientProvider } from "@tanstack/react-query"
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
+
+import { Toaster } from "@/components/ui/sonner"
+import { AccountPage } from "@/features/account"
+import { GuestRoute, LoginForm, ProtectedRoute } from "@/features/auth"
+import { ReportPage } from "@/features/report"
+import { ServicePage } from "@/features/service"
+import { AuthLayout } from "@/layouts/AuthLayout"
+import { MainLayout } from "@/layouts/MainLayout"
+import { queryClient } from "@/shared/lib/queryClient"
+
+const router = createBrowserRouter([
+  {
+    element: <GuestRoute />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [{ path: "/login", element: <LoginForm /> }],
+      },
+    ],
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <MainLayout />,
+        children: [
+          { path: "/", element: <ReportPage /> },
+          { path: "/service", element: <ServicePage /> },
+          { path: "/akun", element: <AccountPage /> },
+        ],
+      },
+    ],
+  },
+  { path: "*", element: <Navigate to="/" replace /> },
+])
+
 export function App() {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-zinc-100 p-6">
-      <h1 className="text-lg font-semibold text-primary">Fleet Driver</h1>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+      <Toaster theme="light" position="top-center" />
+    </QueryClientProvider>
   )
 }
 

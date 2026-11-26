@@ -6,7 +6,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 |---|---|---|
 | 0 — Setup | ☑ | Scaffold preset `b5AxXB7xfE` (base-nova, Base UI, font Figtree), dependensi + komponen shadcn, `--primary` merah, `.env`, `vite-env.d.ts`, `__APP_VERSION__` |
 | 1 — Fondasi `shared/` | ☑ | `shared/types/api.ts`, `shared/lib/{api,queryClient,networkStatus}.ts`, `shared/utils/{datetime,compressImage}.ts`, `shared/hooks/useOnlineStatus.ts`. Diuji otomatis: datetime di Node (beberapa TZ, batas tengah malam WIB), compressImage di Chrome headless |
-| 2 — Auth + routing + layout | ☐ | |
+| 2 — Auth + routing + layout | ☑ | features/auth (tokenStorage, authApi, session, useAuth/useLogin/useSession, LoginForm, Protected/GuestRoute, DriverAvatar), layouts/{Auth,Main}Layout + AppHeader + BottomNav, features/service, App.tsx router. E2E (mock API + Chrome headless) 22/22 lolos |
 | 3 — Kendaraan + laporan (tampilan) | ☐ | |
 | 4 — Ambil foto + draf + Simpan | ☐ | |
 | 5 — Antrean upload | ☐ | |
@@ -23,7 +23,13 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 1: `shared/lib/api.ts` tidak bisa impor `features/auth`; token & handler 401 didaftarkan via `configureApiAuth({ getToken, onUnauthorized })`.
 - Fase 1: `shared/lib/networkStatus.ts` (tambahan) — error `network` dari axios menandai offline sementara sampai ada respons/event `online` (SPEC C.6).
 - Fase 1: `compressImage` menerima opsi `name` (nama file hasil `{field}.jpg`); fallback decode via `<img>` bila `createImageBitmap` gagal.
+- Fase 2: sesuai screenshot, header merah (`layouts/AppHeader.tsx`) hanya tampil di Laporan (`/`); Service & Akun memakai header putih (`components/PageHeader.tsx`). BottomNav di semua halaman utama.
+- Fase 2: `NetworkBadge` dibuat lebih awal di `features/upload-queue` karena dipakai header.
+- Fase 2: auth sebagai store `useSyncExternalStore` di `tokenStorage.ts` (+ timer saat token kedaluwarsa, event `storage` antar tab). `endSession()` = hapus token + `queryClient.clear()` + handler `onSessionEnd` (dipakai cache offline di Fase 6). `onLogin` untuk fitur lain (bersihkan antrean driver lain di Fase 5).
+- Fase 2: 422 login ditampilkan di bawah field `username`/`password`; error lain (jaringan/server) di bawah tombol Masuk.
+- Uji otomatis memakai mock API lokal (meniru SPEC B) + Chrome headless; tidak ada file uji di repo (tidak menambah dependensi).
 
 ## Belum beres / perlu dicek user
 
 - `npm audit`: 4 peringatan *moderate* dari `workbox-build` (dependensi `vite-plugin-pwa`, hanya saat build). Perbaikan otomatis menurunkan versi plugin → tidak dijalankan.
+- Fase 2 (tes manual dengan backend asli): login benar/salah, rate limit 5x, akun nonaktif → 401 → login. Sudah lolos terhadap mock API, belum terhadap Laravel asli (CORS `api/*` perlu mengizinkan origin frontend).
