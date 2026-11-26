@@ -8,7 +8,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 | 1 — Fondasi `shared/` | ☑ | `shared/types/api.ts`, `shared/lib/{api,queryClient,networkStatus}.ts`, `shared/utils/{datetime,compressImage}.ts`, `shared/hooks/useOnlineStatus.ts`. Diuji otomatis: datetime di Node (beberapa TZ, batas tengah malam WIB), compressImage di Chrome headless |
 | 2 — Auth + routing + layout | ☑ | features/auth (tokenStorage, authApi, session, useAuth/useLogin/useSession, LoginForm, Protected/GuestRoute, DriverAvatar), layouts/{Auth,Main}Layout + AppHeader + BottomNav, features/service, App.tsx router. E2E (mock API + Chrome headless) 22/22 lolos |
 | 3 — Kendaraan + laporan (tampilan) | ☑ | features/vehicle (vehicleApi, useVehicles, useSelectedVehicle, useVehicleLock, VehicleCard, VehicleThumb, VehiclePickerDrawer/Body), features/report (reportApi, useTodayLog, useSlotStates, constants, utils, PhotoGrid, PhotoSlot(+Preview/Status), ReportStatus, EmptyVehicleCard, ReportSkeleton, ReportPage). E2E 22/22 lolos |
-| 4 — Ambil foto + draf + Simpan | ☐ | |
+| 4 — Ambil foto + draf + Simpan | ☑ | shared/lib/idb.ts, shared/hooks/useObjectUrls.ts, report: draftStore, useDrafts, usePhotoPicker, usePhotoCapture, useDraftMaintenance, PhotoSourceDrawer(+Option), PhotoViewer, SaveBar; upload-queue/services/uploadApi.ts; titik kuning BottomNav. commitAll sementara POST langsung. E2E 31/31 lolos |
 | 5 — Antrean upload | ☐ | |
 | 6 — Cache offline + PWA | ☐ | |
 | 7 — Akun + rapikan | ☐ | |
@@ -33,8 +33,15 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 3: sebelum terkunci, kartu kendaraan menampilkan tombol "Ganti" (desain hanya menunjukkan versi terkunci). Saat terkunci: badge "Terkunci", drawer tidak dirender.
 - Fase 3: judul grid selalu "Foto hari ini" (catatan HANDOFF), kanan: "Terkunci sampai kendaraan dipilih" / "Kamera atau galeri".
 - Fase 3: `cleanupSelectedPlates()` disiapkan untuk menghapus pilihan kendaraan hari lama (dipanggil saat start di Fase 5/6).
+- Fase 4: **IndexedDB** — `createStore()` idb-keyval hanya membuat 1 object store per DB, jadi `createStore('fleet-driver','drafts')` + `createStore('fleet-driver','upload-queue')` (SPEC) akan gagal untuk store kedua. Dibuat `shared/lib/idb.ts`: satu DB `fleet-driver` (versi 1) berisi store `drafts`, `upload-queue`, `cache`, dipakai lewat fungsi idb-keyval biasa (`fleetStore(name)`). Nama DB/store tetap sesuai SPEC.
+- Fase 4: pratinjau lokal lewat `shared/hooks/useObjectUrls.ts` (registry object URL ber-reference count, revoke otomatis saat tidak dipakai/unmount; aman untuk StrictMode dan dipakai bersama kotak foto + drawer antrean).
+- Fase 4: `postPhoto()` (FormData satu foto, `plate_number` opsional, `fuel_receipt_uploaded_at` = takenAt untuk Nota BBM, `onUploadProgress`) ditaruh di `features/upload-queue/services/uploadApi.ts` agar dipakai ulang oleh queueProcessor Fase 5.
+- Fase 4: alur ambil foto di `usePhotoCapture` (validasi tipe → takenAt → kompres → draf). Galeri: `lastModified` dipakai bila hari ini (WIB) dan tidak di masa depan; selain itu waktu sekarang + toast peringatan.
+- Fase 4: "Lihat foto" memakai `<dialog>` asli layar penuh (`PhotoViewer`). Input file memakai `sr-only` (bukan `hidden`) agar `.click()` aman di Safari iOS.
+- Fase 4: SaveBar `sticky` tepat di atas BottomNav; hanya tampil setelah kendaraan dipilih / log ada.
 
 ## Belum beres / perlu dicek user
 
 - `npm audit`: 4 peringatan *moderate* dari `workbox-build` (dependensi `vite-plugin-pwa`, hanya saat build). Perbaikan otomatis menurunkan versi plugin → tidak dijalankan.
 - Fase 2 (tes manual dengan backend asli): login benar/salah, rate limit 5x, akun nonaktif → 401 → login. Sudah lolos terhadap mock API, belum terhadap Laravel asli (CORS `api/*` perlu mengizinkan origin frontend).
+- Fase 4 (tes manual di HP): kamera asli (`capture=environment`) dan pemilih galeri Android — di uji otomatis file disuntikkan langsung ke input.

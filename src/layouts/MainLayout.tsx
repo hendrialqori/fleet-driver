@@ -1,5 +1,7 @@
 import { Outlet, useLocation } from "react-router"
 
+import { useDraftMaintenance, useDrafts } from "@/features/report"
+
 import { AppHeader } from "./AppHeader"
 import { BottomNav } from "./BottomNav"
 
@@ -7,6 +9,8 @@ import { BottomNav } from "./BottomNav"
 export function MainLayout() {
   const { pathname } = useLocation()
   const isReport = pathname === "/"
+  const { count: draftCount } = useDrafts()
+  useDraftMaintenance()
 
   return (
     <div className="flex min-h-svh flex-col bg-zinc-100 text-zinc-900">
@@ -14,7 +18,7 @@ export function MainLayout() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
-      <BottomNav />
+      <BottomNav reportDot={draftCount > 0} />
     </div>
   )
 }
