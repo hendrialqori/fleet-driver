@@ -78,7 +78,7 @@ export function VehiclePickerBody({
             placeholder="Cari no polisi atau merk"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-12 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-12 text-base outline-none placeholder:text-zinc-500 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 [&::-webkit-search-cancel-button]:hidden"
+            className="h-12 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-12 text-[16px] outline-none placeholder:text-zinc-500 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
         {vehicles && (

@@ -22,7 +22,7 @@ export function AuthLayout() {
             />
           </span>
           <p className="mt-5 text-base text-white/90">CV. Putra Borneo Satu</p>
-          <p className="text-[32px] leading-tight font-bold">Fleet Driver</p>
+          <p className="text-[26px] leading-tight font-bold">Fleet Driver</p>
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-7 pb-[calc(1rem+env(safe-area-inset-bottom))]">

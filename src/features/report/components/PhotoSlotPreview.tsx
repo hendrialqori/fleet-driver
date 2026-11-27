@@ -1,16 +1,19 @@
 import { ImageIcon } from "lucide-react"
 import { useState } from "react"
 
+import { toMediaUrl } from "@/shared/utils/mediaUrl"
+
 import type { PhotoFieldMeta } from "../constants"
 
 /** Foto di kotak; ikon cadangan bila URL kosong atau gagal dimuat (mis. offline). */
 export function PhotoSlotPreview({
-  url,
+  url: rawUrl,
   icon: Icon,
 }: {
   url: string | null
   icon: PhotoFieldMeta["icon"]
 }) {
+  const url = toMediaUrl(rawUrl)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   if (url && failedUrl !== url) {
     return (

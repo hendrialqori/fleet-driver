@@ -18,6 +18,10 @@ export default defineConfig({
       // SPEC C.8: driver yang memutuskan kapan memuat versi baru.
       registerType: "prompt",
       injectRegister: false,
+      // Manifest diambil dengan cookie (crossorigin="use-credentials"). Tanpa
+      // ini, tunnel seperti ngrok membalas manifest dengan halaman peringatan
+      // HTML → manifest tidak valid → Chrome tidak memunculkan dialog pasang.
+      useCredentials: true,
       includeAssets: ["icons/favicon-64x64.png", "logo-pb1.png"],
       manifest: {
         id: "/",
@@ -97,6 +101,23 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(import.meta.dirname, "./src"),
+    },
+  },
+  // Dev/preview lewat tunnel (ngrok): frontend memanggil API secara relatif
+  // (VITE_API_BASE_URL=/api/driver) lalu diteruskan ke backend lokal, sehingga
+  // cukup satu tunnel dan tidak ada mixed content https→http.
+  server: {
+    allowedHosts: [".ngrok-free.dev", ".ngrok-free.app", ".ngrok.app"],
+    proxy: {
+      "/api": { target: "http://localhost:8000", changeOrigin: true },
+      "/storage": { target: "http://localhost:8000", changeOrigin: true },
+    },
+  },
+  preview: {
+    allowedHosts: [".ngrok-free.dev", ".ngrok-free.app", ".ngrok.app"],
+    proxy: {
+      "/api": { target: "http://localhost:8000", changeOrigin: true },
+      "/storage": { target: "http://localhost:8000", changeOrigin: true },
     },
   },
 })

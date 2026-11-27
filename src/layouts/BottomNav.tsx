@@ -40,7 +40,7 @@ export function BottomNav({ reportDot = false }: BottomNavProps) {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-[13px] font-medium",
+                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium",
                   isActive ? "text-primary" : "text-zinc-600"
                 )
               }

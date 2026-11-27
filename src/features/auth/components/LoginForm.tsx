@@ -44,7 +44,7 @@ export function LoginForm() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="username" className="text-[15px] text-zinc-900">
+        <Label htmlFor="username" className="text-sm text-zinc-900">
           Username
         </Label>
         <Input
@@ -62,7 +62,7 @@ export function LoginForm() {
           }}
           aria-invalid={usernameError ? true : undefined}
           aria-describedby={usernameError ? "username-error" : undefined}
-          className="h-12 rounded-xl bg-white px-4 text-base md:text-base"
+          className="h-12 rounded-xl bg-white px-4 text-[16px] md:text-[16px]"
         />
         {usernameError && (
           <p id="username-error" className="text-sm text-destructive">
@@ -72,7 +72,7 @@ export function LoginForm() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="password" className="text-[15px] text-zinc-900">
+        <Label htmlFor="password" className="text-sm text-zinc-900">
           Password
         </Label>
         <Input
@@ -88,7 +88,7 @@ export function LoginForm() {
           }}
           aria-invalid={passwordError ? true : undefined}
           aria-describedby={passwordError ? "password-error" : undefined}
-          className="h-12 rounded-xl bg-white px-4 text-base md:text-base"
+          className="h-12 rounded-xl bg-white px-4 text-[16px] md:text-[16px]"
         />
         {passwordError && (
           <p id="password-error" className="text-sm text-destructive">

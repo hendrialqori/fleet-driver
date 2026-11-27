@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { useState } from "react"
 
 import type { Driver } from "@/shared/types/api"
+import { toMediaUrl } from "@/shared/utils/mediaUrl"
 
 interface DriverAvatarProps {
   driver: Driver | null
@@ -12,7 +13,7 @@ interface DriverAvatarProps {
 export function DriverAvatar({ driver, className }: DriverAvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const initial = driver?.fullname.trim().charAt(0).toUpperCase() || "?"
-  const photo = driver?.photo_url
+  const photo = toMediaUrl(driver?.photo_url)
 
   return (
     <span

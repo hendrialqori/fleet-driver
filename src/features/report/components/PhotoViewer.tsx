@@ -1,6 +1,8 @@
 import { XIcon } from "lucide-react"
 import { useEffect, useRef } from "react"
 
+import { toMediaUrl } from "@/shared/utils/mediaUrl"
+
 interface PhotoViewerProps {
   /** URL foto; `null` = tertutup. */
   url: string | null
@@ -41,7 +43,7 @@ export function PhotoViewer({ url, title, onClose }: PhotoViewerProps) {
         <div className="flex min-h-0 flex-1 items-center justify-center pb-[env(safe-area-inset-bottom)]">
           {url && (
             <img
-              src={url}
+              src={toMediaUrl(url)}
               alt={title}
               className="max-h-full max-w-full object-contain"
             />

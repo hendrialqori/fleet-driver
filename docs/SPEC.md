@@ -510,7 +510,7 @@ Tanpa library persist tambahan:
 - `registerType: 'prompt'`; tampilkan toast "Versi baru tersedia" + tombol "Muat ulang".
 - Manifest: `name: "Fleet Driver – PB1"`, `short_name: "Fleet Driver"`, `lang: "id"`, `display: "standalone"`, `orientation: "portrait"`, `theme_color: "#C1121F"`, `background_color: "#F4F4F5"`, ikon 192/512 + maskable dari logo PB1.
 - Workbox: precache app shell; `navigateFallback: '/index.html'`. **Jangan** runtime-cache request ke `/api/driver/*` (cache data API ditangani C.7, karena berisi data per driver). Foto (`/storage/*`) boleh `CacheFirst` dengan batas 60 entri / 7 hari.
-- `useInstallPrompt()`: tangkap `beforeinstallprompt`, expose `canInstall` + `promptInstall()`; sembunyikan bila sudah `display-mode: standalone`. Dipakai di kartu "Pasang di HP" (Login) dan item "Pasang aplikasi di HP" (Akun).
+- `useInstallPrompt()`: tangkap `beforeinstallprompt`, expose `canInstall` + `promptInstall()`; sembunyikan bila sudah `display-mode: standalone`. Hanya dipakai di kartu "Pasang di HP" (Login): seluruh kartu adalah tombol yang langsung memanggil `promptInstall()`; kartu disembunyikan bila dialog pasang tidak tersedia.
 
 ### C.9 Tanggal dan waktu (`shared/utils/datetime.ts`)
 
@@ -522,7 +522,7 @@ Tanpa library persist tambahan:
 ### C.10 Halaman Akun
 
 - Header: foto `driver.photo_url` atau inisial, `fullname`, `@username · Driver`.
-- Grup "Aplikasi": Antrean unggah (badge jumlah) → `UploadQueueDrawer`; Pasang aplikasi di HP; Penyimpanan offline (perkiraan ukuran dari `navigator.storage.estimate()`).
+- Grup "Aplikasi": Antrean unggah (badge jumlah) → `UploadQueueDrawer`; Penyimpanan offline (perkiraan ukuran dari `navigator.storage.estimate()`).
 - Grup "Akun": Keluar (merah) + catatan "Foto yang belum terkirim akan tetap tersimpan di HP ini."
 - Footer: logo PB1 + "CV. Putra Borneo Satu · v{versi dari package.json}".
 

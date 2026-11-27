@@ -6,7 +6,6 @@ import { useDrafts } from "@/features/report"
 import { UploadQueueDrawer, useUploadQueue } from "@/features/upload-queue"
 
 import { AccountMenuItem } from "./AccountMenuItem"
-import { InstallAppItem } from "./InstallAppItem"
 import { LogoutConfirmDrawer } from "./LogoutConfirmDrawer"
 
 const sizeFormat = new Intl.NumberFormat("id-ID", {
@@ -70,7 +69,6 @@ export function AccountPage() {
               ) : undefined
             }
           />
-          <InstallAppItem />
           <AccountMenuItem
             icon={DatabaseIcon}
             label="Penyimpanan offline"

@@ -2,13 +2,19 @@ import { cn } from "cn"
 import { TruckIcon } from "lucide-react"
 import { useState } from "react"
 
+import { toMediaUrl } from "@/shared/utils/mediaUrl"
+
 interface VehicleThumbProps {
   photoUrl: string | null | undefined
   className?: string
 }
 
 /** Foto kendaraan, atau ikon truk bila tidak ada / gagal dimuat. */
-export function VehicleThumb({ photoUrl, className }: VehicleThumbProps) {
+export function VehicleThumb({
+  photoUrl: rawUrl,
+  className,
+}: VehicleThumbProps) {
+  const photoUrl = toMediaUrl(rawUrl)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const showPhoto = !!photoUrl && failedUrl !== photoUrl
 
