@@ -1,12 +1,12 @@
 import { cn } from "cn"
-import { CheckIcon, PlusIcon, RotateCwIcon } from "lucide-react"
+import { CheckIcon, Loader2Icon, PlusIcon, RotateCwIcon } from "lucide-react"
 
 import { formatTime } from "@/shared/utils/datetime"
 
 import type { PhotoFieldMeta } from "../constants"
 import type { SlotState } from "../types"
 import { PhotoSlotPreview } from "./PhotoSlotPreview"
-import { PhotoSlotStatus } from "./PhotoSlotStatus"
+import { PhotoSlotStatus, queuedText } from "./PhotoSlotStatus"
 
 interface PhotoSlotProps {
   meta: PhotoFieldMeta
@@ -21,10 +21,12 @@ function statusText(state: SlotState): string {
       return "Terkunci sampai kendaraan dipilih"
     case "empty":
       return "Tambah foto"
+    case "processing":
+      return "Memproses foto"
     case "draft":
-      return "Belum disimpan · ketuk untuk ganti"
+      return "Belum disimpan, ketuk untuk ganti"
     case "queued":
-      return "Menunggu sinyal"
+      return queuedText(state.waiting)
     case "uploading":
       return `Mengirim… ${Math.round(state.progress ?? 0)}%`
     case "failed":
@@ -59,6 +61,22 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
     )
   }
 
+  if (status === "processing") {
+    return (
+      <div
+        role="status"
+        aria-label={label}
+        className={cn(
+          SLOT_BOX,
+          "flex flex-col items-center justify-center gap-2 bg-zinc-800 text-white"
+        )}
+      >
+        <Loader2Icon className="size-7 animate-spin" aria-hidden />
+        <span className="text-base font-semibold">{meta.label}</span>
+      </div>
+    )
+  }
+
   if (status === "empty") {
     return (
       <button
@@ -67,7 +85,7 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
         aria-label={label}
         className={cn(
           SLOT_BOX,
-          "flex w-full flex-col items-center justify-center gap-1.5 border-2 border-dashed border-zinc-300 bg-white pt-5 active:bg-zinc-50"
+          "flex w-full flex-col items-center justify-center gap-2 border-2 border-dashed border-zinc-300 bg-white active:bg-zinc-50"
         )}
       >
         {!meta.required && (
@@ -75,15 +93,11 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
             Opsional
           </span>
         )}
-        <span className="flex size-10 items-center justify-center rounded-full bg-red-50 text-primary">
-          <Icon className="size-6" aria-hidden />
+        <span className="flex size-11 items-center justify-center rounded-full bg-red-50 text-primary">
+          <PlusIcon className="size-6" aria-hidden />
         </span>
         <span className="text-base font-semibold text-zinc-900">
           {meta.label}
-        </span>
-        <span className="flex items-center gap-1 text-base font-medium text-primary">
-          <PlusIcon className="size-5" aria-hidden />
-          Tambah foto
         </span>
       </button>
     )
@@ -107,11 +121,6 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
         className="absolute inset-0 z-10 rounded-2xl focus-visible:ring-3 focus-visible:ring-primary/50 focus-visible:outline-none"
       />
 
-      {status === "draft" && (
-        <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-          Draf
-        </span>
-      )}
       {status === "sent" && (
         <span className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex size-7 items-center justify-center rounded-full bg-green-600 text-white">
           <CheckIcon className="size-4" strokeWidth={3} aria-hidden />

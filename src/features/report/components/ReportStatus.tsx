@@ -9,17 +9,9 @@ const TOTAL = 4
 export function ReportStatus({ filled }: { filled: number }) {
   const n = Math.max(0, Math.min(TOTAL, filled))
   return (
-    <div className="px-4 pt-3.5 pb-4">
-      <div className="flex items-baseline justify-between">
-        <p className="text-base font-semibold text-zinc-900">
-          Laporan hari ini
-        </p>
-        <p className="text-base text-zinc-600">
-          <span className="font-bold text-zinc-900">{n}</span> dari {TOTAL} foto
-        </p>
-      </div>
+    <div className="flex items-center gap-3 px-4 py-3.5">
       <div
-        className="mt-3 grid grid-cols-4 gap-2"
+        className="grid flex-1 grid-cols-4 gap-2"
         role="progressbar"
         aria-label="Foto laporan hari ini"
         aria-valuemin={0}
@@ -37,6 +29,9 @@ export function ReportStatus({ filled }: { filled: number }) {
           />
         ))}
       </div>
+      <p className="shrink-0 text-base text-zinc-600" aria-hidden>
+        <span className="font-bold text-zinc-900">{n}</span> dari {TOTAL} foto
+      </p>
     </div>
   )
 }

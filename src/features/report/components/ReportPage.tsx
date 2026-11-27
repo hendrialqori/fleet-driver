@@ -16,10 +16,13 @@ import {
   VehiclePickerDrawer,
 } from "@/features/vehicle"
 import { useObjectUrls } from "@/shared/hooks/useObjectUrls"
+import { useOnlineStatus } from "@/shared/hooks/useOnlineStatus"
 import { isOnline } from "@/shared/lib/networkStatus"
 import type { PhotoField } from "@/shared/types/api"
 import { PHOTO_FIELD_ORDER } from "@/shared/types/photo"
 import { todayKeyWIB } from "@/shared/utils/datetime"
+import { toMediaUrl } from "@/shared/utils/mediaUrl"
+import { saveBlob } from "@/shared/utils/saveBlob"
 
 import { PHOTO_FIELD_META } from "../constants"
 import { useDrafts } from "../hooks/useDrafts"
@@ -27,7 +30,15 @@ import { usePhotoCapture } from "../hooks/usePhotoCapture"
 import { usePhotoPicker } from "../hooks/usePhotoPicker"
 import { useSlotStates, type QueueSlotInfo } from "../hooks/useSlotStates"
 import { useTodayLog } from "../hooks/useTodayLog"
-import { countFilled, fuelPairWarning, type PhotoPresence } from "../utils"
+import { fetchPhotoBlob } from "../services/photoDownload"
+import {
+  countFilled,
+  fuelPairWarning,
+  photoFileName,
+  supportsInAppCamera,
+  type PhotoPresence,
+} from "../utils"
+import { CameraCapture } from "./CameraCapture"
 import { EmptyVehicleCard } from "./EmptyVehicleCard"
 import { PhotoGrid } from "./PhotoGrid"
 import { PhotoSourceDrawer } from "./PhotoSourceDrawer"
@@ -49,13 +60,16 @@ export function ReportPage() {
     commitAll,
   } = useDrafts()
   const queue = useUploadQueue()
-  const { capture } = usePhotoCapture(setDraft)
+  const online = useOnlineStatus()
+  const { capture, processing } = usePhotoCapture(setDraft)
 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [queueOpen, setQueueOpen] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(false)
   const [activeField, setActiveField] = useState<PhotoField | null>(null)
   const [viewerField, setViewerField] = useState<PhotoField | null>(null)
+  // Kotak yang sedang difoto lewat kamera di dalam app.
+  const [cameraField, setCameraField] = useState<PhotoField | null>(null)
   const [saving, setSaving] = useState(false)
 
   // Field tujuan file yang dipilih (input file ada di luar drawer).
@@ -138,16 +152,22 @@ export function ReportPage() {
         previewUrl: queueUrls[field] ?? null,
         progress: queue.progress[item.id],
         error: item.lastError ?? undefined,
+        waiting: !online
+          ? "signal"
+          : item.attempts > 0 && item.lastError
+            ? "retry"
+            : "turn",
       }
     }
     return map
-  }, [queueByField, queueUrls, queue.progress])
+  }, [queueByField, queueUrls, queue.progress, online])
 
   const slots = useSlotStates({
     log,
     locked: slotsLocked,
     drafts: draftSlots,
     queue: queueSlots,
+    processing,
   })
 
   // Terisi = foto server + antrean (draf tidak dihitung).
@@ -174,10 +194,25 @@ export function ReportPage() {
   }
 
   // Dipanggil langsung di handler klik: `.click()` tidak boleh setelah await.
+  // Kamera di dalam app bila didukung; selain itu kamera bawaan HP.
   function handleCamera() {
     pickFieldRef.current = activeField
-    picker.openCamera()
+    if (supportsInAppCamera()) setCameraField(activeField)
+    else picker.openCamera()
     setSourceOpen(false)
+  }
+
+  function handleCameraCapture(file: File) {
+    const field = cameraField
+    setCameraField(null)
+    if (field) void capture(field, file, "camera")
+  }
+
+  // Kamera di dalam app gagal (izin ditolak dll.): langsung di handler klik.
+  function handleCameraFallback() {
+    pickFieldRef.current = cameraField
+    setCameraField(null)
+    picker.openCamera()
   }
 
   function handleGallery() {
@@ -186,8 +221,48 @@ export function ReportPage() {
     setSourceOpen(false)
   }
 
+  // Unduh foto kotak aktif: draf/antrean dari HP (tanpa sinyal pun bisa),
+  // foto terkirim diambil dari server.
+  async function handleDownload() {
+    const slot = activeSlot
+    setSourceOpen(false)
+    if (!slot?.previewUrl) return
+    const { field, status } = slot
+    const name = photoFileName(
+      PHOTO_FIELD_META[field].label,
+      plate,
+      todayKeyWIB()
+    )
+    const local =
+      status === "draft"
+        ? draftBlobs[field]
+        : status === "sent"
+          ? undefined
+          : queueBlobs[field]
+    if (local) {
+      saveBlob(local, name)
+      return
+    }
+    const url = toMediaUrl(slot.previewUrl)
+    const toastId = toast.loading("Mengunduh foto…")
+    try {
+      saveBlob(await fetchPhotoBlob(url), name)
+      toast.dismiss(toastId)
+    } catch {
+      // Server foto menolak (CORS) / offline: buka di tab baru untuk disimpan
+      // manual (tekan lama foto). Dibuka dari tombol agar tidak diblokir.
+      toast.error("Foto tidak bisa diunduh langsung.", {
+        id: toastId,
+        action: {
+          label: "Buka foto",
+          onClick: () => window.open(url, "_blank", "noopener"),
+        },
+      })
+    }
+  }
+
   async function handleSave() {
-    if (saving || draftCount === 0) return
+    if (saving || draftCount === 0 || processing.size > 0) return
     setSaving(true)
     // Kelengkapan setelah Simpan: server + antrean + draf yang akan masuk.
     const after: PhotoPresence = { ...presence }
@@ -271,7 +346,7 @@ export function ReportPage() {
       {!slotsLocked && (
         <SaveBar
           draftCount={draftCount}
-          queuedCount={queue.pendingCount}
+          processing={processing.size > 0}
           saving={saving}
           onSave={handleSave}
         />
@@ -286,11 +361,16 @@ export function ReportPage() {
         onCamera={handleCamera}
         onGallery={handleGallery}
         onView={
-          activeSlot?.previewUrl
+          activeSlot?.previewUrl && activeSlot.status !== "processing"
             ? () => {
                 setSourceOpen(false)
                 setViewerField(activeField)
               }
+            : undefined
+        }
+        onDownload={
+          activeSlot?.previewUrl && activeSlot.status !== "processing"
+            ? () => void handleDownload()
             : undefined
         }
         onDiscardDraft={
@@ -302,6 +382,15 @@ export function ReportPage() {
             : undefined
         }
       />
+
+      {cameraField && (
+        <CameraCapture
+          title={PHOTO_FIELD_META[cameraField].label}
+          onCapture={handleCameraCapture}
+          onClose={() => setCameraField(null)}
+          onFallback={handleCameraFallback}
+        />
+      )}
 
       <PhotoViewer
         url={viewerSlot?.previewUrl ?? null}

@@ -33,3 +33,27 @@ export function fuelPairWarning(photos: PhotoPresence): string | null {
   }
   return null
 }
+
+/** Browser mendukung kamera di halaman (HTTPS / localhost + getUserMedia). */
+export function supportsInAppCamera(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    typeof navigator.mediaDevices?.getUserMedia === "function" &&
+    window.isSecureContext
+  )
+}
+
+/** Nama file unduhan, mis. `KB8082CG_2026-11-27_odometer-awal.jpg`. */
+export function photoFileName(
+  label: string,
+  plate: string | null,
+  dayKey: string
+): string {
+  const slug = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+  const parts = [plate?.replace(/\s+/g, "").toUpperCase(), dayKey, slug(label)]
+  return `${parts.filter(Boolean).join("_")}.jpg`
+}

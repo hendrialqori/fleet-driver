@@ -1,4 +1,10 @@
-import { CameraIcon, EyeIcon, ImageIcon, XIcon } from "lucide-react"
+import {
+  CameraIcon,
+  DownloadIcon,
+  EyeIcon,
+  ImageIcon,
+  XIcon,
+} from "lucide-react"
 
 import {
   Drawer,
@@ -21,6 +27,8 @@ interface PhotoSourceDrawerProps {
   onGallery: () => void
   /** Ada bila kotak sudah terisi. */
   onView?: () => void
+  /** Ada bila kotak sudah terisi (draf, antrean, atau terkirim). */
+  onDownload?: () => void
   /** Ada bila kotak berstatus draf. */
   onDiscardDraft?: () => void
 }
@@ -32,10 +40,9 @@ export function PhotoSourceDrawer({
   onCamera,
   onGallery,
   onView,
+  onDownload,
   onDiscardDraft,
 }: PhotoSourceDrawerProps) {
-  const Icon = meta?.icon
-
   return (
     <Drawer open={open && meta !== null} onOpenChange={onOpenChange}>
       <DrawerContent className="data-[swipe-direction=down]:rounded-t-[28px]">
@@ -44,32 +51,25 @@ export function PhotoSourceDrawer({
             className="mx-auto mt-3 h-1 w-10 rounded-full bg-zinc-300"
             aria-hidden
           />
-          <div className="flex items-center gap-4 px-1 pt-5 pb-5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-primary">
-              {Icon && <Icon className="size-6" aria-hidden />}
-            </span>
-            <div className="min-w-0">
-              <DrawerTitle className="font-sans text-xl font-bold text-zinc-900">
-                {meta?.label}
-              </DrawerTitle>
-              <DrawerDescription className="text-base text-zinc-600">
-                {meta?.hint}
-              </DrawerDescription>
-            </div>
+          <div className="px-1 pt-4 pb-4">
+            <DrawerTitle className="font-sans text-xl font-bold text-zinc-900">
+              {meta?.label}
+            </DrawerTitle>
+            <DrawerDescription className="text-base text-zinc-600">
+              {meta?.hint}
+            </DrawerDescription>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             <PhotoSourceOption
               icon={CameraIcon}
               title="Kamera"
-              subtitle="Ambil foto langsung"
               iconClassName="bg-primary text-white"
               onClick={onCamera}
             />
             <PhotoSourceOption
               icon={ImageIcon}
-              title="Upload dari galeri"
-              subtitle="JPG, PNG, atau WEBP"
+              title="Galeri"
               iconClassName="bg-red-50 text-primary"
               onClick={onGallery}
             />
@@ -77,23 +77,29 @@ export function PhotoSourceDrawer({
               <PhotoSourceOption
                 icon={EyeIcon}
                 title="Lihat foto"
-                subtitle="Tampilkan layar penuh"
                 iconClassName="bg-zinc-100 text-zinc-700"
                 onClick={onView}
+              />
+            )}
+            {onDownload && (
+              <PhotoSourceOption
+                icon={DownloadIcon}
+                title="Unduh foto"
+                iconClassName="bg-zinc-100 text-zinc-700"
+                onClick={onDownload}
               />
             )}
             {onDiscardDraft && (
               <PhotoSourceOption
                 icon={XIcon}
                 title="Batalkan draf"
-                subtitle="Kembali ke foto sebelumnya"
                 iconClassName="bg-zinc-100 text-zinc-700"
                 onClick={onDiscardDraft}
               />
             )}
           </div>
 
-          <DrawerClose className="mt-4 h-[50px] w-full rounded-xl bg-zinc-100 text-base font-semibold text-zinc-900 active:bg-zinc-200">
+          <DrawerClose className="mt-4 h-12.5 w-full rounded-xl bg-zinc-100 text-base font-semibold text-zinc-900 active:bg-zinc-200">
             Batal
           </DrawerClose>
         </div>

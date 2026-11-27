@@ -1,5 +1,3 @@
-import { LockIcon } from "lucide-react"
-
 import type { PhotoField } from "@/shared/types/api"
 
 import { PHOTO_FIELD_META } from "../constants"
@@ -28,13 +26,8 @@ export function PhotoGrid({ slots, locked, onOpen, onRetry }: PhotoGridProps) {
         >
           Foto hari ini
         </h2>
-        {locked ? (
-          <p className="flex items-center gap-1.5 text-sm text-zinc-600">
-            <LockIcon className="size-4" aria-hidden />
-            Terkunci sampai kendaraan dipilih
-          </p>
-        ) : (
-          <p className="text-sm text-zinc-600">Kamera atau galeri</p>
+        {locked && (
+          <p className="text-sm text-zinc-600">Pilih kendaraan dulu</p>
         )}
       </div>
       <div className="grid grid-cols-2 gap-3">

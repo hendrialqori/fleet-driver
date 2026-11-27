@@ -7,7 +7,12 @@ import type { VehiclesResponse } from "@/shared/types/api"
 
 import { fetchVehicles } from "../services/vehicleApi"
 
-/** Daftar kendaraan; di-cache offline supaya tetap bisa dipilih tanpa sinyal. */
+/**
+ * Daftar kendaraan. Data armada jarang berubah, jadi hanya diambil sekali
+ * (saat belum ada di HP) lalu disimpan di IndexedDB. Tidak di-refetch
+ * otomatis; diperbarui manual lewat "Sinkronkan kendaraan" di Akun
+ * (`useSyncVehicles`). Cache dihapus saat logout / 401.
+ */
 export function useVehicles() {
   const driverId = useAuth()?.driver.id ?? 0
   const cacheKey = cacheKeys.vehicles(driverId)
@@ -19,7 +24,10 @@ export function useVehicles() {
       return data
     },
     enabled: driverId > 0,
-    staleTime: 10 * 60_000,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     initialData: () => getCached<VehiclesResponse>(cacheKey)?.data,
     initialDataUpdatedAt: () => getCached(cacheKey)?.savedAt,
   })

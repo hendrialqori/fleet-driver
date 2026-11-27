@@ -11,9 +11,12 @@ import { useAuth } from "./useAuth"
 export const meQueryKey = queryKeys.me
 
 /**
- * Driver yang sedang login. Data dari localStorage tampil segera, lalu
- * `GET /me` di latar. Error jaringan tidak me-logout (SPEC C.2); 401 ditangani
- * interceptor.
+ * Driver yang sedang login. Data dari localStorage tampil segera; `GET /me`
+ * hanya sekali per app dibuka (profil jarang berubah, dan sesi sudah dicek
+ * lewat 401 di request lain). Setelah login tidak dipanggil sama sekali:
+ * datanya diisi dari respons `/login`. Tanpa refetch saat fokus/online/pindah
+ * halaman; bila gagal (offline), dicoba lagi saat halaman berikutnya dibuka.
+ * Error jaringan tidak me-logout (SPEC C.2); 401 ditangani interceptor.
  */
 export function useSession(): { driver: Driver | null; isFetching: boolean } {
   const auth = useAuth()
@@ -21,9 +24,10 @@ export function useSession(): { driver: Driver | null; isFetching: boolean } {
     queryKey: meQueryKey,
     queryFn: fetchMe,
     enabled: auth !== null,
-    initialData: auth ? { driver: auth.driver } : undefined,
-    initialDataUpdatedAt: 0,
-    staleTime: 5 * 60_000,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 
   const fetched = query.data?.driver

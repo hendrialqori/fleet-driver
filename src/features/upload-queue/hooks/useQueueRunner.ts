@@ -1,23 +1,24 @@
 import { useEffect } from "react"
 
-import { processQueue } from "../services/queueProcessor"
+import { handOffToBackground, processQueue } from "../services/queueProcessor"
 
 /**
- * Pemicu antrean (SPEC C.5): aplikasi dibuka, event `online`, kembali
- * `visible`. Pemicu lain: item baru masuk dan timer backoff (di processor).
+ * Pemicu antrean (SPEC C.5): aplikasi dibuka dan kembali `visible` (jeda
+ * backoff diabaikan: driver sedang melihat layar). Saat ke latar, sisa
+ * antrean diserahkan ke service worker (Background Sync). Pemicu lain: item
+ * baru masuk, timer backoff, dan koneksi kembali (setupUploadQueue).
  */
 export function useQueueRunner() {
   useEffect(() => {
-    void processQueue()
-    const onOnline = () => void processQueue()
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void processQueue()
+    void processQueue({ resetBackoff: true })
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void processQueue({ resetBackoff: true })
+      } else {
+        void handOffToBackground()
+      }
     }
-    window.addEventListener("online", onOnline)
-    document.addEventListener("visibilitychange", onVisible)
-    return () => {
-      window.removeEventListener("online", onOnline)
-      document.removeEventListener("visibilitychange", onVisible)
-    }
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => document.removeEventListener("visibilitychange", onVisibility)
   }, [])
 }

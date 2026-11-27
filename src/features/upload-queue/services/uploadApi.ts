@@ -1,4 +1,5 @@
 import { api } from "@/shared/lib/api"
+import { parseTodayLogResponse } from "@/shared/lib/todayLogApi"
 import type { PhotoField, TodayLogResponse } from "@/shared/types/api"
 
 export interface PhotoUpload {
@@ -25,13 +26,18 @@ export async function postPhoto(
   if (upload.field === "fuel_receipt") {
     form.append("fuel_receipt_uploaded_at", upload.takenAt)
   }
-  const res = await api.post<TodayLogResponse>("/activity-logs/today", form, {
+  const res = await api.post<unknown>("/activity-logs/today", form, {
     signal,
-    onUploadProgress: (event) => {
-      if (onProgress && event.total) {
-        onProgress(Math.min(100, (event.loaded / event.total) * 100))
-      }
-    },
+    // Hanya bila diminta: di service worker axios memakai adapter fetch, dan
+    // progres upload di sana butuh request stream (gagal di HTTP/1.1).
+    onUploadProgress: onProgress
+      ? (event) => {
+          if (event.total) {
+            onProgress(Math.min(100, (event.loaded / event.total) * 100))
+          }
+        }
+      : undefined,
   })
-  return res.data
+  // POST selalu mengembalikan log; selain itu bukan respons server kita.
+  return parseTodayLogResponse(res.data, { requireLog: true })
 }

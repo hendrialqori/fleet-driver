@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import type { PhotoField } from "@/shared/types/api"
@@ -34,7 +34,12 @@ export function resolveTakenAt(file: File, source: PhotoSource) {
 export function usePhotoCapture(
   saveDraft: (field: PhotoField, draft: NewDraft) => Promise<void>
 ) {
-  const [processing, setProcessing] = useState<PhotoField | null>(null)
+  // Field yang sedang dikompres → kotaknya langsung menampilkan "Memproses…".
+  const [processing, setProcessing] = useState<ReadonlySet<PhotoField>>(
+    () => new Set()
+  )
+  // Foto terbaru per field menang bila driver mengambil ulang sebelum selesai.
+  const latest = useRef(new Map<PhotoField, number>())
 
   const capture = useCallback(
     async (field: PhotoField, file: File, source: PhotoSource) => {
@@ -43,19 +48,30 @@ export function usePhotoCapture(
         return
       }
       const { takenAt, notToday } = resolveTakenAt(file, source)
-      setProcessing(field)
+      const token = (latest.current.get(field) ?? 0) + 1
+      latest.current.set(field, token)
+      const isLatest = () => latest.current.get(field) === token
+      setProcessing((prev) => new Set(prev).add(field))
       try {
         const blob = await compressImage(file, { name: `${field}.jpg` })
+        if (!isLatest()) return
         await saveDraft(field, { blob, source, takenAt })
         if (notToday) toast.warning(NOT_TODAY_MESSAGE)
       } catch (error) {
+        if (!isLatest()) return
         toast.error(
           error instanceof UnsupportedImageError
             ? error.message
             : "Foto gagal diproses. Coba ambil ulang."
         )
       } finally {
-        setProcessing(null)
+        if (isLatest()) {
+          setProcessing((prev) => {
+            const next = new Set(prev)
+            next.delete(field)
+            return next
+          })
+        }
       }
     },
     [saveDraft]

@@ -1,4 +1,4 @@
-import { LockIcon, RefreshCwIcon } from "lucide-react"
+import { LockIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { VehicleThumb } from "./VehicleThumb"
@@ -67,8 +67,7 @@ export function VehicleCard({
               onClick={onChange}
               className="group absolute top-0 right-2 flex h-14 items-center px-2"
             >
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-900 group-active:bg-zinc-100">
-                <RefreshCwIcon className="size-4" aria-hidden />
+              <span className="inline-flex h-8 items-center rounded-full border border-zinc-300 bg-white px-3.5 text-sm font-medium text-zinc-900 group-active:bg-zinc-100">
                 Ganti
               </span>
             </button>

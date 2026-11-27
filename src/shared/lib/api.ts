@@ -138,15 +138,34 @@ export function toApiError(error: unknown): ApiError {
 // ---------------------------------------------------------------------------
 // Instance
 
+// Dev lewat ngrok gratis: tanpa header ini ngrok membalas request (terutama
+// dari service worker, yang tidak membawa cookie ngrok) dengan halaman
+// peringatan HTML. Hanya aktif bila VITE_NGROK_SKIP_WARNING=true.
+const tunnelHeaders: Record<string, string> =
+  import.meta.env.VITE_NGROK_SKIP_WARNING === "true"
+    ? { "ngrok-skip-browser-warning": "1" }
+    : {}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
-  headers: { Accept: "application/json" },
+  headers: { Accept: "application/json", ...tunnelHeaders },
   withCredentials: false,
   timeout: 60_000,
 })
 
+/**
+ * Request ke API driver (path relatif / di bawah baseURL), bukan mis. file
+ * foto di origin lain. Hanya request API yang membawa token dan memengaruhi
+ * status koneksi (CORS gagal saat unduh foto bukan berarti offline).
+ */
+function isApiRequest(config: { url?: string; baseURL?: string }): boolean {
+  const url = config.url ?? ""
+  if (!/^[a-z][a-z\d+.-]*:/i.test(url)) return true
+  return Boolean(config.baseURL) && url.startsWith(config.baseURL ?? "")
+}
+
 api.interceptors.request.use((config) => {
-  const token = authConfig.getToken()
+  const token = isApiRequest(config) ? authConfig.getToken() : null
   if (token) {
     const headers = AxiosHeaders.from(config.headers)
     headers.set("Authorization", `Bearer ${token}`)
@@ -158,11 +177,14 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
-    reportNetworkSuccess()
+    if (isApiRequest(response.config)) reportNetworkSuccess()
     return response
   },
   (error: unknown) => {
     const apiError = toApiError(error)
+    if (isAxiosError(error) && error.config && !isApiRequest(error.config)) {
+      return Promise.reject(apiError)
+    }
     if (apiError.kind === "network") {
       reportNetworkFailure()
     } else {

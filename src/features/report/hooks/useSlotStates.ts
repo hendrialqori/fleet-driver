@@ -3,7 +3,7 @@ import { useMemo } from "react"
 import type { PhotoField, TodayLog } from "@/shared/types/api"
 import { PHOTO_FIELD_ORDER } from "@/shared/types/photo"
 
-import type { SlotState } from "../types"
+import type { QueueWaiting, SlotState } from "../types"
 
 /** Ringkasan item antrean untuk satu kotak. */
 export interface QueueSlotInfo {
@@ -12,6 +12,7 @@ export interface QueueSlotInfo {
   previewUrl: string | null
   progress?: number
   error?: string
+  waiting?: QueueWaiting
 }
 
 interface SlotStateInput {
@@ -21,6 +22,8 @@ interface SlotStateInput {
   /** Field yang punya draf + URL pratinjaunya (bisa belum siap). */
   drafts: Partial<Record<PhotoField, string | null>>
   queue: Partial<Record<PhotoField, QueueSlotInfo>>
+  /** Field yang fotonya sedang dikompres. */
+  processing: ReadonlySet<PhotoField>
 }
 
 /** Status tiap kotak foto; prioritas: draf > antrean > server (SPEC C.5). */
@@ -29,11 +32,16 @@ export function useSlotStates({
   locked,
   drafts,
   queue,
+  processing,
 }: SlotStateInput): SlotState[] {
   return useMemo(
     () =>
       PHOTO_FIELD_ORDER.map((field): SlotState => {
         if (locked) return { field, status: "locked", previewUrl: null }
+
+        if (processing.has(field)) {
+          return { field, status: "processing", previewUrl: null }
+        }
 
         if (field in drafts) {
           return { field, status: "draft", previewUrl: drafts[field] ?? null }
@@ -47,6 +55,7 @@ export function useSlotStates({
             previewUrl: item.previewUrl,
             progress: item.progress,
             error: item.error,
+            waiting: item.waiting,
             queueItemId: item.id,
           }
         }
@@ -63,6 +72,6 @@ export function useSlotStates({
         }
         return { field, status: "empty", previewUrl: null }
       }),
-    [log, locked, drafts, queue]
+    [log, locked, drafts, queue, processing]
   )
 }

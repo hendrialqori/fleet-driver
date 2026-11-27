@@ -59,7 +59,12 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
+      // Service worker sendiri (src/sw.ts): precache + cache foto + Background
+      // Sync untuk antrean upload saat app ditutup.
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      injectManifest: {
         // App shell. Font heading (Noto Serif) & subset non-latin tidak
         // di-precache; diunduh hanya bila dipakai.
         globPatterns: ["**/*.{js,css,html,png,svg,ico,woff2}"],
@@ -70,27 +75,6 @@ export default defineConfig({
           "**/figtree-*greek*",
         ],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/storage\//],
-        cleanupOutdatedCaches: true,
-        // Instal pertama: langsung kontrol halaman agar foto ikut ter-cache.
-        // Update tetap menunggu driver menekan "Muat ulang" (skipWaiting off).
-        clientsClaim: true,
-        // Data API (/api/driver/*) TIDAK di-cache oleh SW: per driver,
-        // ditangani shared/lib/offlineCache.ts.
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) =>
-              url.pathname.startsWith("/storage/") &&
-              !url.pathname.startsWith("/api/"),
-            handler: "CacheFirst",
-            options: {
-              cacheName: "fleet-photos",
-              expiration: { maxEntries: 60, maxAgeSeconds: 7 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
       },
       devOptions: { enabled: false },
     }),

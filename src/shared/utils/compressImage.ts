@@ -31,9 +31,18 @@ interface DecodedImage {
   release: () => void
 }
 
-async function decodeWithBitmap(file: Blob): Promise<DecodedImage> {
+// Foto kamera (2–8 MB, 12–50 MP) didekode langsung dalam ukuran kecil:
+// jauh lebih cepat dan hemat memori daripada dekode penuh lalu diperkecil.
+// Hanya lebar yang diberikan agar rasio tetap benar apa pun orientasinya.
+const RESIZE_HINT_MIN_BYTES = 1.5 * 1024 * 1024
+
+async function decodeWithBitmap(
+  file: Blob,
+  resizeWidth?: number
+): Promise<DecodedImage> {
   const bitmap = await createImageBitmap(file, {
     imageOrientation: "from-image",
+    ...(resizeWidth ? { resizeWidth, resizeQuality: "high" as const } : {}),
   })
   return {
     source: bitmap,
@@ -63,16 +72,24 @@ async function decodeWithImageElement(file: Blob): Promise<DecodedImage> {
   }
 }
 
-async function decode(file: Blob): Promise<DecodedImage> {
-  try {
-    return await decodeWithBitmap(file)
-  } catch {
+async function decode(file: Blob, maxSide: number): Promise<DecodedImage> {
+  const attempts: (() => Promise<DecodedImage>)[] = []
+  if (file.size >= RESIZE_HINT_MIN_BYTES) {
+    attempts.push(() => decodeWithBitmap(file, maxSide))
+  }
+  attempts.push(
+    () => decodeWithBitmap(file),
+    () => decodeWithImageElement(file)
+  )
+  let lastError: unknown
+  for (const attempt of attempts) {
     try {
-      return await decodeWithImageElement(file)
+      return await attempt()
     } catch (error) {
-      throw new UnsupportedImageError(error)
+      lastError = error
     }
   }
+  throw new UnsupportedImageError(lastError)
 }
 
 function canvasToJpeg(
@@ -99,7 +116,7 @@ export async function compressImage(
     throw new UnsupportedImageError()
   }
 
-  const image = await decode(file)
+  const image = await decode(file, maxSide)
   const canvas = document.createElement("canvas")
   try {
     if (image.width === 0 || image.height === 0) {

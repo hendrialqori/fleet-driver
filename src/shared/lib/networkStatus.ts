@@ -7,12 +7,36 @@ type Listener = () => void
 const listeners = new Set<Listener>()
 let failedRequest = false
 
+// Selama dianggap offline karena request gagal (sementara `navigator.onLine`
+// tetap true, mis. sinyal lemah), cek ulang berkala lewat request ringan agar
+// status tidak macet di "Offline" walau sinyal sudah kembali.
+const PROBE_INTERVAL_MS = 10_000
+let probe: (() => void) | null = null
+let probeTimer: ReturnType<typeof setTimeout> | undefined
+
+function scheduleProbe() {
+  clearTimeout(probeTimer)
+  if (!failedRequest || !probe) return
+  probeTimer = setTimeout(() => {
+    if (!failedRequest) return
+    if (typeof navigator === "undefined" || navigator.onLine) probe?.()
+    scheduleProbe()
+  }, PROBE_INTERVAL_MS)
+}
+
+/** Didaftarkan halaman (bukan service worker): request ringan untuk cek koneksi. */
+export function setConnectivityProbe(fn: (() => void) | null) {
+  probe = fn
+  scheduleProbe()
+}
+
 function emit() {
   for (const listener of listeners) listener()
 }
 
 function handleBrowserChange() {
   failedRequest = false
+  clearTimeout(probeTimer)
   emit()
 }
 
@@ -23,15 +47,15 @@ export function isOnline(): boolean {
 
 export function subscribeNetworkStatus(listener: Listener): () => void {
   if (listeners.size === 0) {
-    window.addEventListener("online", handleBrowserChange)
-    window.addEventListener("offline", handleBrowserChange)
+    addEventListener("online", handleBrowserChange)
+    addEventListener("offline", handleBrowserChange)
   }
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
     if (listeners.size === 0) {
-      window.removeEventListener("online", handleBrowserChange)
-      window.removeEventListener("offline", handleBrowserChange)
+      removeEventListener("online", handleBrowserChange)
+      removeEventListener("offline", handleBrowserChange)
     }
   }
 }
@@ -40,6 +64,7 @@ export function subscribeNetworkStatus(listener: Listener): () => void {
 export function reportNetworkFailure() {
   if (failedRequest) return
   failedRequest = true
+  scheduleProbe()
   emit()
 }
 
@@ -47,5 +72,6 @@ export function reportNetworkFailure() {
 export function reportNetworkSuccess() {
   if (!failedRequest) return
   failedRequest = false
+  clearTimeout(probeTimer)
   emit()
 }

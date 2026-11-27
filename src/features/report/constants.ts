@@ -19,28 +19,28 @@ export const PHOTO_FIELDS: readonly PhotoFieldMeta[] = [
     label: PHOTO_LABELS.odometer_start,
     icon: GaugeIcon,
     required: true,
-    hint: "Foto wajib · pastikan angka terbaca jelas",
+    hint: "Wajib · angka harus terbaca jelas",
   },
   {
     field: "odometer_end",
     label: PHOTO_LABELS.odometer_end,
     icon: GaugeIcon,
     required: true,
-    hint: "Foto wajib · pastikan angka terbaca jelas",
+    hint: "Wajib · angka harus terbaca jelas",
   },
   {
     field: "fuel_from_zero",
     label: PHOTO_LABELS.fuel_from_zero,
     icon: FuelIcon,
     required: false,
-    hint: "Opsional · berpasangan dengan Nota BBM",
+    hint: "Opsional · pasangan Nota BBM",
   },
   {
     field: "fuel_receipt",
     label: PHOTO_LABELS.fuel_receipt,
     icon: ReceiptIcon,
     required: false,
-    hint: "Opsional · berpasangan dengan foto BBM dari 0",
+    hint: "Opsional · pasangan foto BBM dari 0",
   },
 ]
 

@@ -1,9 +1,19 @@
-import { DatabaseIcon, LogOutIcon, UploadCloudIcon } from "lucide-react"
+import { cn } from "cn"
+import {
+  DatabaseIcon,
+  LogOutIcon,
+  RefreshCwIcon,
+  UploadCloudIcon,
+} from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { DriverAvatar, logout, useSession } from "@/features/auth"
 import { useDrafts } from "@/features/report"
 import { UploadQueueDrawer, useUploadQueue } from "@/features/upload-queue"
+import { useSyncVehicles } from "@/features/vehicle"
+import { isApiError } from "@/shared/lib/api"
+import { formatDate, formatTime, isTodayWIB } from "@/shared/utils/datetime"
 
 import { AccountMenuItem } from "./AccountMenuItem"
 import { LogoutConfirmDrawer } from "./LogoutConfirmDrawer"
@@ -20,6 +30,7 @@ export function AccountPage() {
   const { drafts } = useDrafts()
   const [queueOpen, setQueueOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const fleet = useSyncVehicles()
 
   // Foto antrean + draf yang tersimpan di HP ini.
   const storedBytes =
@@ -27,6 +38,20 @@ export function AccountPage() {
     Object.values(drafts).reduce((sum, d) => sum + (d?.blob.size ?? 0), 0)
   const unsent = queue.pendingCount + queue.failedCount
   const queueBadge = queue.items.length
+
+  async function handleSyncFleet() {
+    if (fleet.syncing) return
+    try {
+      const vehicles = await fleet.sync()
+      toast.success(`Data kendaraan diperbarui · ${vehicles.length} kendaraan`)
+    } catch (error) {
+      toast.error(
+        isApiError(error) && error.kind !== "unauthorized"
+          ? error.message
+          : "Data kendaraan gagal diperbarui. Coba lagi."
+      )
+    }
+  }
 
   function handleLogout() {
     if (unsent > 0) setConfirmOpen(true)
@@ -67,6 +92,22 @@ export function AccountPage() {
                   <span className="sr-only"> foto</span>
                 </span>
               ) : undefined
+            }
+          />
+          <AccountMenuItem
+            icon={RefreshCwIcon}
+            iconClassName={cn(fleet.syncing && "animate-spin")}
+            label="Sinkronkan kendaraan"
+            onClick={() => void handleSyncFleet()}
+            disabled={fleet.syncing}
+            trailing={
+              fleet.syncedAt !== null && (
+                <span className="text-sm text-zinc-600">
+                  {isTodayWIB(fleet.syncedAt)
+                    ? formatTime(fleet.syncedAt)
+                    : formatDate(fleet.syncedAt)}
+                </span>
+              )
             }
           />
           <AccountMenuItem

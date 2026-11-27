@@ -1,37 +1,37 @@
 import { getValidAuth } from "@/features/auth"
-import { isApiError, toApiError } from "@/shared/lib/api"
-import { cacheKeys, saveCache } from "@/shared/lib/offlineCache"
+import { requestBackgroundSync } from "@/shared/lib/backgroundSync"
 import { queryClient } from "@/shared/lib/queryClient"
 import { queryKeys } from "@/shared/lib/queryKeys"
 import { fetchTodayLog } from "@/shared/lib/todayLogApi"
 import type { TodayLogResponse } from "@/shared/types/api"
 import { compressImage } from "@/shared/utils/compressImage"
-import { formatDayKey, todayKeyWIB } from "@/shared/utils/datetime"
+import { todayKeyWIB } from "@/shared/utils/datetime"
 
 import type { QueueItem } from "../types"
-import { list, update, remove } from "./queueStore"
-import { postPhoto } from "./uploadApi"
+import { list, update } from "./queueStore"
+import { drainQueue, withQueueLock, type SendContext } from "./queueSend"
 import { setProgress } from "./uploadProgress"
 
-// Pengirim antrean (SPEC C.5, docs/upload-flow.excalidraw).
-// - Satu proses dalam satu waktu: flag memori + navigator.locks (lintas tab).
-// - Satu request per item, berurutan.
-
-const BACKOFF_MS = [5_000, 15_000, 60_000, 300_000]
-const LOCK_NAME = "upload-queue"
-
-export const backoffDelay = (attempts: number) =>
-  BACKOFF_MS[Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1]
-
-export const expiredMessage = (dayKey: string) =>
-  `Foto dari ${formatDayKey(dayKey)} tidak bisa dikirim lagi. Hubungi admin fleet.`
+// Pengirim antrean di halaman (SPEC C.5). Logika kirim ada di queueSend.ts
+// (dipakai bersama service worker). Di sini: pemicu, timer backoff, dan
+// pendaftaran Background Sync agar antrean tetap terkirim setelah app ditutup.
 
 let running = false
 let rerun = false
+let resetBackoff = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
+export interface ProcessOptions {
+  /**
+   * Koneksi baru kembali: jeda backoff item yang menunggu diabaikan, agar
+   * foto langsung dikirim (bukan menunggu sisa jeda sampai 5 menit).
+   */
+  resetBackoff?: boolean
+}
+
 /** Picu pemrosesan. Aman dipanggil berkali-kali. */
-export function processQueue(): Promise<void> {
+export function processQueue(options: ProcessOptions = {}): Promise<void> {
+  if (options.resetBackoff) resetBackoff = true
   if (running) {
     rerun = true
     return Promise.resolve()
@@ -41,7 +41,7 @@ export function processQueue(): Promise<void> {
   const run = async () => {
     do {
       rerun = false
-      await withLock(runOnce)
+      await withQueueLock(runOnce)
     } while (rerun)
   }
   return run()
@@ -54,56 +54,6 @@ export function processQueue(): Promise<void> {
     })
 }
 
-async function withLock(fn: () => Promise<void>) {
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    await navigator.locks.request(LOCK_NAME, fn)
-  } else {
-    await fn()
-  }
-}
-
-/** Satu putaran. Berjalan di dalam lock: item dibaca ulang dari IndexedDB. */
-async function runOnce() {
-  const auth = getValidAuth()
-  if (!auth) return
-  const driverId = auth.driver.id
-  const today = todayKeyWIB()
-
-  for (const item of await list()) {
-    if (item.driverId !== driverId) continue
-    // Tertinggal `uploading` (app ditutup di tengah / tab lain mati): kembalikan.
-    // Aman karena pengirim selalu memegang lock ini.
-    if (item.status === "uploading") {
-      await update(item.id, { status: "pending" })
-    }
-    // Ganti hari: jangan kirim (akan masuk ke log hari berikutnya).
-    if (item.dayKey !== today && item.status !== "expired") {
-      await update(item.id, {
-        status: "expired",
-        lastError: expiredMessage(item.dayKey),
-        nextAttemptAt: null,
-      })
-    }
-  }
-
-  while (true) {
-    if (typeof navigator !== "undefined" && !navigator.onLine) return
-    const now = Date.now()
-    const next = (await list()).find(
-      (i) =>
-        i.driverId === driverId &&
-        i.dayKey === todayKeyWIB() &&
-        i.status === "pending" &&
-        (i.nextAttemptAt === null || i.nextAttemptAt <= now)
-    )
-    if (!next) return
-    const outcome = await sendItem(next, driverId)
-    if (outcome === "stop") return
-  }
-}
-
-type Outcome = "next" | "stop"
-
 async function currentLog(driverId: number) {
   const key = queryKeys.todayLog(driverId)
   const cached = queryClient.getQueryData<TodayLogResponse>(key)
@@ -115,96 +65,58 @@ async function currentLog(driverId: number) {
   return fresh.log
 }
 
-async function sendItem(item: QueueItem, driverId: number): Promise<Outcome> {
-  const startedAt = Date.now()
-  await update(item.id, { status: "uploading", lastAttemptAt: startedAt })
-  setProgress(item.id, 0)
-  // Sinyal hilang di tengah upload: batalkan segera (jangan tunggu timeout)
-  // supaya item kembali `pending`.
-  const controller = new AbortController()
-  const abortOnOffline = () => controller.abort()
-  window.addEventListener("offline", abortOnOffline)
-  try {
-    const log = await currentLog(driverId)
-    const res = await postPhoto(
-      {
-        field: item.field,
-        blob: item.blob,
-        takenAt: item.takenAt,
-        // plate_number hanya pada upload pertama hari ini (log masih null).
-        plateNumber: log ? null : item.plateNumber,
-      },
-      (pct) => setProgress(item.id, pct),
-      controller.signal
-    )
-    queryClient.setQueryData(queryKeys.todayLog(driverId), res)
-    await remove(item.id)
-    saveCache(cacheKeys.today(driverId, item.dayKey), res)
-    return "next"
-  } catch (raw) {
-    const error = isApiError(raw) ? raw : toApiError(raw)
-    const attempts = item.attempts + 1
-    switch (error.kind) {
-      case "unauthorized":
-        // Antrean tetap disimpan; interceptor mengarahkan ke login.
-        await update(item.id, { status: "pending" })
-        return "stop"
-      case "network":
-      case "server":
-        await update(item.id, {
-          status: "pending",
-          attempts,
-          lastError:
-            error.kind === "network"
-              ? "Tidak ada sinyal"
-              : "server tidak merespons",
-          nextAttemptAt: Date.now() + backoffDelay(attempts),
-        })
-        return "stop"
-      case "too_large":
-        if (!item.shrunk) {
-          const smaller = await compressImage(item.blob, {
-            maxSide: 1280,
-            quality: 0.7,
-            name: `${item.field}.jpg`,
-          }).catch(() => null)
-          if (smaller) {
-            await update(item.id, {
-              status: "pending",
-              blob: smaller,
-              shrunk: true,
-              nextAttemptAt: null,
-            })
-            return "next"
-          }
-        }
-        await update(item.id, {
-          status: "failed",
-          attempts,
-          lastError: error.message,
-          nextAttemptAt: null,
-        })
-        return "next"
-      case "validation": {
-        const receiptTime = error.fieldErrors.fuel_receipt_uploaded_at
-        await update(item.id, {
-          status: "failed",
-          attempts,
-          lastError: receiptTime
-            ? `${error.message} Hubungi admin fleet untuk memperbaiki log.`
-            : error.message,
-          nextAttemptAt: null,
-        })
-        return "next"
+function pageContext(driverId: number): SendContext {
+  return {
+    driverId,
+    getLog: () => currentLog(driverId),
+    onSuccess: (res) => {
+      const key = queryKeys.todayLog(driverId)
+      // GET yang dimulai sebelum upload ini selesai (mis. refetch saat online
+      // kembali) membawa data lama: batalkan agar tidak menimpa respons POST.
+      void queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData(key, res)
+    },
+    onProgress: setProgress,
+    // Sinyal hilang di tengah upload: batalkan segera (jangan tunggu timeout)
+    // supaya item kembali `pending`.
+    createSignal: () => {
+      const controller = new AbortController()
+      const abort = () => controller.abort()
+      window.addEventListener("offline", abort)
+      return {
+        signal: controller.signal,
+        dispose: () => window.removeEventListener("offline", abort),
       }
-    }
-  } finally {
-    window.removeEventListener("offline", abortOnOffline)
-    setProgress(item.id, null)
+    },
+    shrink: (blob, field) =>
+      compressImage(blob, {
+        maxSide: 1280,
+        quality: 0.7,
+        name: `${field}.jpg`,
+      }).catch(() => null),
   }
 }
 
-/** Timer untuk item yang menunggu backoff. */
+/** Satu putaran. Berjalan di dalam lock: item dibaca ulang dari IndexedDB. */
+async function runOnce() {
+  const auth = getValidAuth()
+  if (!auth) return
+  if (resetBackoff) {
+    resetBackoff = false
+    for (const item of await list()) {
+      if (
+        item.driverId === auth.driver.id &&
+        item.status === "pending" &&
+        item.nextAttemptAt !== null
+      ) {
+        await update(item.id, { nextAttemptAt: null })
+      }
+    }
+  }
+  await drainQueue(pageContext(auth.driver.id))
+}
+
+/** Timer untuk item yang menunggu backoff + Background Sync untuk sisa antrean. */
 async function scheduleNext() {
   clearTimeout(timer)
   const auth = getValidAuth()
@@ -215,17 +127,44 @@ async function scheduleNext() {
   } catch {
     return
   }
-  const waits = items
-    .filter(
-      (i) =>
-        i.driverId === auth.driver.id &&
-        i.status === "pending" &&
-        i.nextAttemptAt !== null
-    )
+  const pending = items.filter(
+    (i) =>
+      i.driverId === auth.driver.id &&
+      i.dayKey === todayKeyWIB() &&
+      i.status === "pending"
+  )
+  if (pending.length === 0) return
+  // Masih ada yang belum terkirim (offline / server gagal): minta browser
+  // membangunkan service worker saat koneksi kembali, walau app ditutup.
+  requestBackgroundSync()
+  const waits = pending
+    .filter((i) => i.nextAttemptAt !== null)
     .map((i) => i.nextAttemptAt as number)
   if (waits.length === 0) return
   const delay = Math.max(0, Math.min(...waits) - Date.now())
   timer = setTimeout(() => void processQueue(), delay + 50)
+}
+
+/**
+ * App ke latar / ditutup: bila antrean hari ini belum habis, daftarkan
+ * Background Sync supaya service worker meneruskan pengiriman (SW melewati
+ * sync selama app tampil di layar).
+ */
+export async function handOffToBackground() {
+  const auth = getValidAuth()
+  if (!auth) return
+  try {
+    const today = todayKeyWIB()
+    const pending = (await list()).some(
+      (i) =>
+        i.driverId === auth.driver.id &&
+        i.dayKey === today &&
+        (i.status === "pending" || i.status === "uploading")
+    )
+    if (pending) requestBackgroundSync()
+  } catch {
+    // IndexedDB tidak tersedia: antrean dikirim saat app dibuka lagi.
+  }
 }
 
 /** Ulangi satu item sekarang (gagal / menunggu backoff). */

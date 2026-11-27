@@ -3,7 +3,16 @@ import type { PhotoField } from "@/shared/types/api"
 export type { PhotoSource } from "@/shared/types/photo"
 
 export type SlotStatus =
-  "locked" | "empty" | "draft" | "queued" | "uploading" | "failed" | "sent"
+  | "locked"
+  | "empty"
+  | "processing"
+  | "draft"
+  | "queued"
+  | "uploading"
+  | "failed"
+  | "sent"
+
+export type QueueWaiting = "signal" | "turn" | "retry"
 
 export interface SlotState {
   field: PhotoField
@@ -12,6 +21,11 @@ export interface SlotState {
   previewUrl: string | null
   /** 0–100 saat `uploading`. */
   progress?: number
+  /**
+   * Alasan `queued`: offline (`signal`), menunggu giliran dikirim satu per
+   * satu (`turn`), atau jeda sebelum dicoba lagi setelah gagal (`retry`).
+   */
+  waiting?: QueueWaiting
   /** Pesan error saat `failed`. */
   error?: string
   /** Hanya Nota BBM: `fuel_receipt_uploaded_at` (ISO). */

@@ -1,3 +1,4 @@
+import { clearSwAuth, saveSwAuth } from "@/shared/lib/swAuth"
 import type { Driver, LoginResponse } from "@/shared/types/api"
 
 // Token JWT + driver di localStorage `fleet.auth` (SPEC B.2), sebagai store kecil
@@ -101,7 +102,17 @@ export function saveLogin(res: LoginResponse) {
     driver: res.driver,
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(auth))
+  mirrorToServiceWorker(auth)
   emit()
+}
+
+/** Salin token ke IndexedDB untuk upload latar belakang (service worker). */
+export function mirrorToServiceWorker(auth: StoredAuth) {
+  void saveSwAuth({
+    token: auth.token,
+    expiresAt: auth.expiresAt,
+    driverId: auth.driver.id,
+  })
 }
 
 /** Perbarui data driver (dari GET /me) tanpa mengubah token. */
@@ -118,6 +129,7 @@ export function updateStoredDriver(driver: Driver) {
 }
 
 export function clearAuth() {
+  void clearSwAuth()
   if (readRaw() === null) return
   localStorage.removeItem(STORAGE_KEY)
   emit()

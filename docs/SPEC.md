@@ -362,7 +362,7 @@ Panel progres di kartu kendaraan (`ReportStatus`) tetap sederhana, sesuai desain
 
 ### C.2 Alur aplikasi
 
-1. **Buka aplikasi**: token ada dan belum kedaluwarsa → tampilkan data cache segera, lalu `GET /me` di latar. 401 → login. Tanpa token / kedaluwarsa → login. Offline → tetap masuk dengan cache (jangan logout karena error jaringan).
+1. **Buka aplikasi**: token ada dan belum kedaluwarsa → tampilkan data cache segera, lalu `GET /me` di latar — **cukup sekali per app dibuka** (tanpa refetch saat fokus/online/pindah halaman; setelah login tidak dipanggil karena data dari respons `/login`). 401 → login. Tanpa token / kedaluwarsa → login. Offline → tetap masuk dengan cache (jangan logout karena error jaringan).
 2. **Login** → simpan token + `driver` → `/`. Tampilkan error 422 di bawah field (`username` / `password`). Tombol "Masuk" disabled + spinner saat request.
 3. **Laporan**: `GET /activity-logs/today` dan `GET /vehicles` paralel (dua `useQuery`).
    - `log === null` dan belum ada kendaraan terpilih → layar "Belum pilih kendaraan" (kotak foto terkunci, tombol "Pilih kendaraan").
@@ -396,9 +396,10 @@ Mengetuk kotak foto membuka `PhotoSourceDrawer` (shadcn `Drawer`, judul = label 
 
 | Pilihan | Ikon | Input |
 |---|---|---|
-| **Kamera** | camera | `<input type="file" accept="image/*" capture="environment">` |
-| **Upload dari galeri** | image | `<input type="file" accept="image/jpeg,image/png,image/webp">` (tanpa `capture`) |
+| **Kamera** | camera | Kamera di dalam app (`react-webcam`, `getUserMedia`, kamera belakang ±1920×1080, `components/CameraCapture.tsx`). Bila tidak didukung (bukan HTTPS / tanpa `getUserMedia`) langsung, atau bila gagal/izin ditolak lewat tombol "Pakai kamera HP": `<input type="file" accept="image/*" capture="environment">` |
+| **Galeri** | image | `<input type="file" accept="image/jpeg,image/png,image/webp">` (tanpa `capture`) |
 | Lihat foto *(hanya bila kotak sudah terisi)* | eye | buka pratinjau layar penuh |
+| Unduh foto *(hanya bila kotak sudah terisi: draf, antrean, atau terkirim)* | download | draf/antrean: Blob dari IndexedDB langsung disimpan (`<a download>`, bisa offline); terkirim: foto server diambil sebagai Blob (tanpa token), bila gagal (CORS/offline) toast dengan tombol "Buka foto" (tab baru). Nama file `{PLAT}_{YYYY-MM-DD}_{label}.jpg` |
 | Batalkan draf *(hanya bila kotak berstatus draf)* | x | hapus draf, kotak kembali ke foto server / kosong |
 | Batal | | tutup drawer |
 
@@ -466,6 +467,8 @@ Aturan:
 - **Ganti hari**: sebelum mengirim, item dengan `dayKey` ≠ tanggal WIB sekarang → `expired`, tidak dikirim (kalau dikirim, foto odometer kemarin akan masuk ke log hari ini). Tampilkan "Foto dari {tanggal} tidak bisa dikirim lagi. Hubungi admin fleet." dengan tombol "Hapus".
 - Item milik `driverId` lain diabaikan (dan dibersihkan saat login driver lain).
 - Pemicu proses: item baru masuk, event `online`, aplikasi dibuka, `visibilitychange` ke `visible`, dan timer `nextAttemptAt`. Satu proses berjalan dalam satu waktu (flag in-memory + `navigator.locks.request('upload-queue', …)` bila tersedia, agar dua tab tidak mengirim dobel).
+- **Background Sync (Chromium/Android):** bila setelah satu putaran masih ada item `pending` hari ini, daftarkan sync `upload-queue`. Service worker (`src/sw.ts` → `features/upload-queue/background.ts`) mengirim antrean saat koneksi kembali walau aplikasi ditutup, dengan logika yang sama (`services/queueSend.ts`) dan lock yang sama. Token dibaca dari salinan IndexedDB (`shared/lib/swAuth.ts`, dihapus saat logout/401). Perbedaan di SW: jeda backoff diabaikan (jadwal ulang oleh browser: error jaringan/server → sync dilempar gagal agar dicoba lagi); item 413 dibiarkan `pending` untuk dikompres ulang oleh halaman. Setelah selesai, SW mengirim pesan `upload-queue-synced` ke halaman yang terbuka agar `today-log` dimuat ulang. iOS Safari tidak mendukung: antrean terkirim saat aplikasi dibuka. **Selama app tampil di layar, SW melewati sync** (halaman yang mengirim, dengan progres); saat app ke latar (`visibilitychange` → hidden) dan antrean belum habis, halaman mendaftarkan sync lagi agar SW mengambil alih.
+- Teks kotak berstatus antrean: offline → "Menunggu sinyal"; online dan menunggu giliran → "Antre dikirim"; online dan pernah gagal (menunggu jeda) → "Dicoba lagi sebentar".
 - Saat aplikasi start, item `uploading` yang tertinggal (aplikasi ditutup di tengah) → kembalikan ke `pending`.
 - Panggil `navigator.storage.persist()` sekali setelah login.
 
@@ -493,7 +496,7 @@ Mengetuk kotak `empty` / `draft` / `sent` / `queued` / `failed` membuka `PhotoSo
 
 - `useOnlineStatus()` dari `navigator.onLine` + event `online`/`offline`. Jangan hanya mengandalkan ini; `network` error dari axios juga dianggap offline sementara.
 - Header: badge "Online" (titik hijau) atau "Offline" (badge kuning).
-- Banner kuning di kartu kendaraan saat ada item antrean: "**N foto** tersimpan di HP, dikirim otomatis saat ada sinyal." Ketuk → `UploadQueueDrawer`.
+- Banner kuning di kartu kendaraan saat ada item antrean: offline "**N foto** menunggu sinyal", online "Mengirim **N foto**…". Ketuk → `UploadQueueDrawer`. Saat koneksi kembali (event `online` atau request pertama yang berhasil) jeda backoff diabaikan dan antrean langsung dikirim.
 - `UploadQueueDrawer`: daftar item (thumbnail, label, ukuran file, status), tombol "Ulangi" per item gagal, tombol utama "Coba kirim sekarang", teks "Terakhir dicoba HH.mm · dicoba lagi otomatis".
 
 ### C.7 Cache offline data server (`shared/lib/offlineCache.ts`)
@@ -502,6 +505,7 @@ Tanpa library persist tambahan:
 - Setelah `GET /vehicles`, `GET /activity-logs/today`, dan setiap `POST` sukses, simpan hasil ke idb-keyval: `cache:{driverId}:vehicles`, `cache:{driverId}:today:{dayKey}`.
 - Saat start, isi `useQuery` dengan `initialData` dari cache (`initialDataUpdatedAt` dari waktu simpan) agar layar langsung tampil, lalu refetch saat online.
 - Cache `today` dengan `dayKey` lama diabaikan.
+- **Kendaraan hanya diambil sekali**: bila `cache:{driverId}:vehicles` sudah ada, `GET /vehicles` tidak dipanggil lagi (`staleTime`/`gcTime: Infinity`, tanpa refetch saat fokus/online). Diperbarui manual lewat "Sinkronkan kendaraan" di Akun (C.10), atau otomatis setelah logout/401 (cache dihapus).
 - Logout / 401 → hapus semua key `cache:{driverId}:*`.
 - TanStack Query: `networkMode: 'offlineFirst'`, `retry` hanya untuk error `network`/`server` (maks 2), `refetchOnWindowFocus: true`.
 
@@ -509,7 +513,7 @@ Tanpa library persist tambahan:
 
 - `registerType: 'prompt'`; tampilkan toast "Versi baru tersedia" + tombol "Muat ulang".
 - Manifest: `name: "Fleet Driver – PB1"`, `short_name: "Fleet Driver"`, `lang: "id"`, `display: "standalone"`, `orientation: "portrait"`, `theme_color: "#C1121F"`, `background_color: "#F4F4F5"`, ikon 192/512 + maskable dari logo PB1.
-- Workbox: precache app shell; `navigateFallback: '/index.html'`. **Jangan** runtime-cache request ke `/api/driver/*` (cache data API ditangani C.7, karena berisi data per driver). Foto (`/storage/*`) boleh `CacheFirst` dengan batas 60 entri / 7 hari.
+- Strategi `injectManifest` dengan service worker sendiri `src/sw.ts` (dicek tipe lewat `tsconfig.sw.json`, lib WebWorker; dependensi `workbox-*` dicantumkan eksplisit). Workbox: precache app shell; `navigateFallback: '/index.html'`. **Jangan** runtime-cache request ke `/api/driver/*` (cache data API ditangani C.7, karena berisi data per driver). Foto (`/storage/*`) boleh `CacheFirst` dengan batas 60 entri / 7 hari.
 - `useInstallPrompt()`: tangkap `beforeinstallprompt`, expose `canInstall` + `promptInstall()`; sembunyikan bila sudah `display-mode: standalone`. Hanya dipakai di kartu "Pasang di HP" (Login): seluruh kartu adalah tombol yang langsung memanggil `promptInstall()`; kartu disembunyikan bila dialog pasang tidak tersedia.
 
 ### C.9 Tanggal dan waktu (`shared/utils/datetime.ts`)
@@ -522,7 +526,7 @@ Tanpa library persist tambahan:
 ### C.10 Halaman Akun
 
 - Header: foto `driver.photo_url` atau inisial, `fullname`, `@username · Driver`.
-- Grup "Aplikasi": Antrean unggah (badge jumlah) → `UploadQueueDrawer`; Penyimpanan offline (perkiraan ukuran dari `navigator.storage.estimate()`).
+- Grup "Aplikasi": Antrean unggah (badge jumlah) → `UploadQueueDrawer`; Sinkronkan kendaraan (ikon refresh berputar saat proses, kanan: jam/tanggal sinkron terakhir; ambil ulang `GET /vehicles`, simpan ke cache C.7, toast "Data kendaraan diperbarui · N kendaraan" atau pesan error); Penyimpanan offline (perkiraan ukuran dari `navigator.storage.estimate()`).
 - Grup "Akun": Keluar (merah) + catatan "Foto yang belum terkirim akan tetap tersimpan di HP ini."
 - Footer: logo PB1 + "CV. Putra Borneo Satu · v{versi dari package.json}".
 

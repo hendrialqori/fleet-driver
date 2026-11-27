@@ -11,6 +11,9 @@ interface AccountMenuItemProps {
   /** Tampilkan chevron (item yang membuka sesuatu). */
   chevron?: boolean
   destructive?: boolean
+  /** Kelas tambahan ikon (mis. animasi putar saat proses). */
+  iconClassName?: string
+  disabled?: boolean
 }
 
 /** Satu baris menu di halaman Akun; `<button>` bila bisa diketuk. */
@@ -21,13 +24,16 @@ export function AccountMenuItem({
   onClick,
   chevron = false,
   destructive = false,
+  iconClassName,
+  disabled = false,
 }: AccountMenuItemProps) {
   const content = (
     <>
       <Icon
         className={cn(
           "size-6 shrink-0",
-          destructive ? "text-primary" : "text-zinc-600"
+          destructive ? "text-primary" : "text-zinc-600",
+          iconClassName
         )}
         aria-hidden
       />
@@ -55,7 +61,9 @@ export function AccountMenuItem({
     <button
       type="button"
       onClick={onClick}
-      className={cn(className, "active:bg-zinc-50")}
+      disabled={disabled}
+      aria-busy={disabled || undefined}
+      className={cn(className, "active:bg-zinc-50 disabled:active:bg-white")}
     >
       {content}
     </button>

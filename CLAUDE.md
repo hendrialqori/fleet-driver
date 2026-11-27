@@ -36,7 +36,7 @@ Slash command project (`.claude/commands/`):
 
 ## Stack
 
-Vite + React + TypeScript (strict) · shadcn/ui (preset `b5AxXB7xfE`) + Tailwind · `react-router` · `axios` · `@tanstack/react-query` · `idb-keyval` · `vite-plugin-pwa`.
+Vite + React + TypeScript (strict) · shadcn/ui (preset `b5AxXB7xfE`) + Tailwind · `react-router` · `axios` · `@tanstack/react-query` · `idb-keyval` · `vite-plugin-pwa` · `react-webcam` (kamera di dalam app).
 Jangan menambah dependensi lain (termasuk state manager) tanpa bertanya dulu.
 
 ## Struktur
@@ -86,6 +86,7 @@ src/
 - `.click()` pada `<input type="file">` harus langsung di handler klik (jangan setelah `await`).
 - `createObjectURL` → selalu `revokeObjectURL` saat pratinjau diganti/unmount.
 - Service worker **tidak** boleh cache `/api/driver/*` (data per driver); cache data API ditangani `shared/lib/offlineCache.ts`.
+- `src/sw.ts` (Background Sync antrean) mengimpor `features/upload-queue/background.ts` → `services/queueSend.ts` → `shared/lib/*`. Modul di jalur itu **tidak boleh** memakai `window`, `document`, `localStorage`, React, atau queryClient (dicek `tsconfig.sw.json`, lib WebWorker).
 - Rate limit login dikembalikan sebagai **422**, bukan 429.
 - `GET /vehicles` mengembalikan array langsung, bukan `{ data }`.
 - Jangan logout karena error jaringan saat start (offline harus tetap bisa masuk dengan cache).

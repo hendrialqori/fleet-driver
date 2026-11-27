@@ -2,7 +2,13 @@ import { configureApiAuth } from "@/shared/lib/api"
 import { clearDriverCache } from "@/shared/lib/offlineCache"
 import { queryClient } from "@/shared/lib/queryClient"
 
-import { clearAuth, getStoredAuth, getToken } from "./tokenStorage"
+import {
+  clearAuth,
+  getStoredAuth,
+  getToken,
+  getValidAuth,
+  mirrorToServiceWorker,
+} from "./tokenStorage"
 
 // Siklus hidup sesi. Antrean upload & draf TIDAK dihapus saat sesi berakhir
 // (SPEC C.6); cache data server per driver dihapus (SPEC C.7).
@@ -27,4 +33,7 @@ export function setupAuth() {
     getToken,
     onUnauthorized: endSession,
   })
+  // Driver yang login sebelum ada upload latar belakang: salin tokennya juga.
+  const auth = getValidAuth()
+  if (auth) mirrorToServiceWorker(auth)
 }
