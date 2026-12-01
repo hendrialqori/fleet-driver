@@ -29,3 +29,6 @@ dev-dist
 
 # Paket handoff (arsip)
 fleet-driver-handoff.zip
+
+# Env production hanya di server
+.env.production

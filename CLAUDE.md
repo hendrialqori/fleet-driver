@@ -9,6 +9,7 @@ PWA untuk driver CV. Putra Borneo Satu: login, pilih kendaraan, lalu unggah 4 fo
 - **Flow upload:** `docs/upload-flow.excalidraw`
 - **Desain:** screenshot tiap layar di `docs/design/*.png` (390×844 @2x) — **lihat gambarnya sebelum membuat UI**; sumber aslinya canvas "Fleet-Driver App" (link di `HANDOFF.md`)
 - **Progres:** `docs/PROGRESS.md` — perbarui setiap selesai fase.
+- **Deploy:** `docs/DEPLOY.md` + `deploy/` (Nginx proxy `/api` & `/storage` ke Laravel, `deploy/deploy.sh`). Ubah perilaku cache/proxy → perbarui `deploy/nginx/*.conf` juga.
 
 ## Perintah
 

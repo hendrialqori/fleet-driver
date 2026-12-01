@@ -1,8 +1,8 @@
-// URL foto dari server bersifat absolut (mis. `http://localhost:8000/storage/...`).
-// Saat aplikasi dibuka lewat tunnel (ngrok), origin itu tidak bisa dijangkau HP
-// dan diblokir sebagai mixed content. Bila `VITE_MEDIA_ORIGIN` diisi, URL dengan
-// origin tersebut diubah jadi path relatif agar lewat proxy dev/preview Vite.
-// Tidak diisi (production) → URL dikembalikan apa adanya.
+// URL foto dari server bersifat absolut (mis. `https://api.domain.com/storage/...`).
+// Bila `VITE_MEDIA_ORIGIN` diisi, URL dengan origin tersebut diubah jadi path
+// relatif (`/storage/...`) agar lewat proxy: Nginx di production (docs/DEPLOY.md),
+// Vite saat dev. Hasilnya satu origin dengan PWA: tanpa CORS, unduh foto jalan,
+// dan service worker bisa meng-cache foto. Tidak diisi → URL apa adanya.
 
 const rewriteOrigin = parseOrigin(import.meta.env.VITE_MEDIA_ORIGIN)
 

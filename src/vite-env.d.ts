@@ -3,10 +3,11 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL: string
-  /** Opsional (dev/tunnel): origin backend yang URL fotonya dijadikan relatif. */
+  /**
+   * Opsional: origin backend (mis. https://api.domain.com) yang URL fotonya
+   * dijadikan relatif agar lewat proxy Nginx / Vite (satu origin).
+   */
   readonly VITE_MEDIA_ORIGIN?: string
-  /** Opsional (dev lewat ngrok gratis): "true" → kirim `ngrok-skip-browser-warning`. */
-  readonly VITE_NGROK_SKIP_WARNING?: string
 }
 
 interface ImportMeta {
