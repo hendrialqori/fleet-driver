@@ -3,7 +3,11 @@ import { clearSwAuth, readSwAuth } from "@/shared/lib/swAuth"
 import { fetchTodayLog } from "@/shared/lib/todayLogApi"
 import type { TodayLog } from "@/shared/types/api"
 
-import { drainQueue, withQueueLock, type DrainResult } from "./services/queueSend"
+import {
+  drainQueue,
+  withQueueLock,
+  type DrainResult,
+} from "./services/queueSend"
 
 // Entri publik kedua fitur upload-queue, KHUSUS service worker (src/sw.ts).
 // Tidak mengimpor React / DOM; jangan impor index.ts dari service worker.

@@ -95,6 +95,59 @@ export function formatTime(value: DateInput): string {
   return timeFormat.format(toDate(value)).replace(":", ".")
 }
 
+const shortDateFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
+
+const dayMonthFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "short",
+})
+
+// Intl id-ID memberi "Agu"/"Agt" tergantung engine dan kadang titik ("Des.").
+const tidyMonth = (s: string) => s.replace(/./g, "")
+
+/** "Senin, 1 Des 2026" */
+export function formatShortDate(value: DateInput): string {
+  return tidyMonth(shortDateFormat.format(toDate(value)))
+}
+
+/** "24 Nov" */
+export function formatDayMonth(value: DateInput): string {
+  return tidyMonth(dayMonthFormat.format(toDate(value)))
+}
+
+/** Tanggal `YYYY-MM-DD` sebagai waktu (tengah hari WIB) untuk formatter. */
+export function dayKeyToDate(dayKey: string): Date {
+  return new Date(`${dayKey}T12:00:00${OFFSET_LABEL}`)
+}
+
+/** `HH:MM` di WIB (nilai `<input type="time">`). */
+export function timeInputWIB(value: DateInput): string {
+  const p = wibParts(toDate(value))
+  return `${pad(p.hour)}:${pad(p.minute)}`
+}
+
+const weekdayShortFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  weekday: "short",
+})
+
+/** "Sen" */
+export function formatWeekdayShort(value: DateInput): string {
+  return tidyMonth(weekdayShortFormat.format(toDate(value)))
+}
+
+/** `YYYY-MM-DD` WIB untuk N hari sebelum hari ini (1 = kemarin). */
+export function dayKeyDaysAgoWIB(days: number): string {
+  return dayKeyWIB(Date.now() - days * 86_400_000)
+}
+
 /** Tanggal untuk `dayKey` (`'YYYY-MM-DD'`), mis. "25 November 2026". */
 export function formatDayKey(dayKey: string): string {
   return formatDate(`${dayKey}T12:00:00${OFFSET_LABEL}`)

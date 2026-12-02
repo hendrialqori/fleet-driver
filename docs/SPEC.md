@@ -30,7 +30,11 @@ Jangan tambah state manager (Zustand/Redux). Antrean upload memakai store kecil 
 |---|---|---|---|
 | `/login` | Login | `AuthLayout` | hanya jika belum login |
 | `/` | Laporan hari ini | `MainLayout` | wajib login |
-| `/service` | Service ("Segera hadir", tanpa konten lain) | `MainLayout` | wajib login |
+| `/service` | Daftar pengajuan service (+ tab "Perlu approve" untuk supervisor, `?tab=approval`) | `MainLayout` | wajib login |
+| `/notifikasi` | Notifikasi (C.12, dummy) | `MainLayout` | wajib login |
+| `/service/baru` | Form "Ajukan service" | `MainLayout` (tanpa BottomNav) | wajib login |
+| `/service/:id` | Detail pengajuan | `MainLayout` (tanpa BottomNav) | wajib login |
+| `/service/:id/ubah` | Ubah pengajuan (pemilik & `pending`) | `MainLayout` (tanpa BottomNav) | wajib login |
 | `/akun` | Akun | `MainLayout` | wajib login |
 
 Navigasi bawah (3 tab, **Laporan di tengah**): `Akun · Laporan · Service`. Tidak ada drawer samping.
@@ -68,7 +72,7 @@ src/
 │   │   ├── components/   # AccountPage.tsx, InstallAppItem.tsx
 │   │   └── index.ts
 │   └── service/
-│       ├── components/   # ServicePage.tsx ("Segera hadir")
+│       ├── components/   # ServicePage, ServiceCreatePage, ServiceEditPage, ServiceDetailPage, …
 │       └── index.ts
 ├── shared/
 │   ├── lib/              # api.ts (axios), queryClient.ts, offlineCache.ts
@@ -129,7 +133,7 @@ Layar: Login, Laporan hari ini, Laporan sebelum pilih kendaraan, Drawer pilih ke
 - Semua tanggal ISO 8601 dengan offset, contoh `2026-11-26T08:15:30+07:00`.
 - URL foto (`photo_url`, `photos.*`) adalah URL publik absolut; pakai langsung di `<img src>`.
 - "Hari ini" mengikuti zona waktu server **Asia/Pontianak (UTC+7)**, bukan zona HP.
-- Hanya 5 endpoint di bawah. Tidak ada riwayat hari sebelumnya, refresh token, logout, atau ubah profil/password. Path `activity-logs` (nama lama) memang benar.
+- Hanya endpoint di bawah (laporan B.4–B.8, Service B.10). Tidak ada riwayat hari sebelumnya, refresh token, logout, atau ubah profil/password. Path `activity-logs` (nama lama) memang benar.
 
 ### B.2 Token
 
@@ -301,6 +305,36 @@ export interface ValidationErrorBody {
 ```
 
 ---
+
+### B.10 Service (pengajuan service kendaraan, token)
+
+Base URL sama (`/api/driver`). Tanggal dikirim `YYYY-MM-DD`, waktu di respons ISO 8601 (+07:00). Tipe di `shared/types/api.ts` (`ServiceRequest`, `ServiceType`, `Paginated<T>`, body).
+
+| Kebutuhan | Method & URL |
+|---|---|
+| Daftar "Pengajuan saya" | `GET /service-requests?page=` (20/halaman) |
+| Menunggu approve (supervisor; selain itu 403) | `GET /service-requests?scope=approval&page=` |
+| Jenis service (checkbox) | `GET /service-types` → `[{ value, label }]` (urutan = urutan tampil) |
+| Kirim | `POST /service-requests` → 201 `{ service_request }` |
+| Detail | `GET /service-requests/{id}` → `{ service_request }` (404 bila bukan miliknya, kecuali supervisor) |
+| Ubah (pending) | `PUT /service-requests/{id}` → `{ service_request }` (mengganti SELURUH isi: selalu kirim form lengkap) |
+| Hapus (pending) | `DELETE /service-requests/{id}` → 204 |
+| Approve (supervisor) | `POST /service-requests/{id}/approval` tanpa body |
+| Unduh PDF (completed) | `GET /service-requests/{id}/pdf` → `application/pdf`, nama file di `Content-Disposition`; 403 `{ message }` bila belum selesai / bukan pengaju atau supervisor |
+| Selesaikan (approved) | `POST /service-requests/{id}/completion` `{ returned_at: "YYYY-MM-DD HH:MM" }` (≥ jam pergi / tanggal service, ≤ sekarang) |
+
+- Daftar: `{ data, current_page, last_page, per_page, total }`.
+- Body `POST`/`PUT`: `plate_number` (wajib, dari `/vehicles`), `service_date` (wajib), `complaint` (wajib, maks 2000), `departure_time` (`HH:MM`, opsional), `workshop_name` (maks 255, opsional), `service_types` (array `value`, opsional, tanpa dobel; value tak dikenal → 422 `service_types.N`).
+- Status: `pending` → `approved` → `completed`; tidak ada penolakan. Tidak ada item tambahan setelah service: pekerjaan tambahan diajukan sebagai pengajuan baru (endpoint `/items` & field `additional_items` sudah dihapus backend).
+- **Hak akses** dari `driver.permissions` (respons login / `GET /me`); respons pengajuan tidak membawa flag hak akses. Semua driver punya `service-requests:create`, supervisor juga `service-requests:approve`. Pemilik = `service_request.driver.id === me.id`. Dihitung di `serviceAbilities()` (`features/service/utils.ts`):
+  - Ajukan service: punya `service-requests:create`.
+  - Ubah, Hapus: pemilik dan `pending`.
+  - Approve & tab "Perlu approve": punya `service-requests:approve`; Approve juga harus bukan pemilik dan `pending`.
+  - Isi jam pulang & selesaikan: pemilik dan `approved`.
+  - Unduh PDF: `completed` dan (pemilik atau punya `service-requests:approve`).
+  - Server memeriksa aturan yang sama → `403` + pesan bila tidak boleh.
+- `vehicle`/`driver` bisa `null` (pakai `plate_number`). `approver_role`: `supervisor` / `admin` → "Supervisor" / "Admin".
+- Error: 401 seperti fitur lain; 403/404 `{ message }` → tampilkan apa adanya lalu muat ulang data; 422 → pesan di bawah field (`service_types.N` ke field induk). 403/404 tidak di-retry otomatis.
 
 ## C. Perilaku fitur
 
@@ -514,7 +548,7 @@ Tanpa library persist tambahan:
 - `registerType: 'prompt'`; tampilkan toast "Versi baru tersedia" + tombol "Muat ulang".
 - Manifest: `name: "Fleet Driver – PB1"`, `short_name: "Fleet Driver"`, `lang: "id"`, `display: "standalone"`, `orientation: "portrait"`, `theme_color: "#C1121F"`, `background_color: "#F4F4F5"`, ikon 192/512 + maskable dari logo PB1.
 - Strategi `injectManifest` dengan service worker sendiri `src/sw.ts` (dicek tipe lewat `tsconfig.sw.json`, lib WebWorker; dependensi `workbox-*` dicantumkan eksplisit). Workbox: precache app shell; `navigateFallback: '/index.html'`. **Jangan** runtime-cache request ke `/api/driver/*` (cache data API ditangani C.7, karena berisi data per driver). Foto (`/storage/*`) boleh `CacheFirst` dengan batas 60 entri / 7 hari.
-- `useInstallPrompt()`: tangkap `beforeinstallprompt`, expose `canInstall` + `promptInstall()`; sembunyikan bila sudah `display-mode: standalone`. Hanya dipakai di kartu "Pasang di HP" (Login): seluruh kartu adalah tombol yang langsung memanggil `promptInstall()`; kartu disembunyikan bila dialog pasang tidak tersedia.
+- `useInstallPrompt()`: tangkap `beforeinstallprompt`, expose `canInstall` + `promptInstall()`; sembunyikan bila sudah `display-mode: standalone`. Dipakai di kartu "Pasang di HP" (Login; seluruh kartu adalah tombol yang langsung memanggil `promptInstall()`) dan menu "Pasang aplikasi di HP" di Akun (C.10). Keduanya disembunyikan bila dialog pasang tidak tersedia.
 
 ### C.9 Tanggal dan waktu (`shared/utils/datetime.ts`)
 
@@ -525,16 +559,37 @@ Tanpa library persist tambahan:
 
 ### C.10 Halaman Akun
 
-- Header: foto `driver.photo_url` atau inisial, `fullname`, `@username · Driver`.
+Navigasi bawah 4 tab: Akun · Laporan · Service · Notifikasi (badge angka merah = belum dibaca, "9+" bila > 9).
+
+- Header merah "Akun" (`components/PageHeader`, sama dengan Service & Notifikasi), lalu kartu profil: foto `driver.photo_url` atau inisial, `fullname`, `@username · Driver`.
+- Grup "Aplikasi" juga berisi "Pasang aplikasi di HP" (ikon unduh, chevron) bila `canInstall`.
 - Grup "Aplikasi": Antrean unggah (badge jumlah) → `UploadQueueDrawer`; Sinkronkan kendaraan (ikon refresh berputar saat proses, kanan: jam/tanggal sinkron terakhir; ambil ulang `GET /vehicles`, simpan ke cache C.7, toast "Data kendaraan diperbarui · N kendaraan" atau pesan error); Penyimpanan offline (perkiraan ukuran dari `navigator.storage.estimate()`).
 - Grup "Akun": Keluar (merah) + catatan "Foto yang belum terkirim akan tetap tersimpan di HP ini."
 - Footer: logo PB1 + "CV. Putra Borneo Satu · v{versi dari package.json}".
 
 ---
 
+### C.11 Service (`features/service`)
+
+- **Daftar** (`/service`): header merah "Service · Pengajuan service kendaraan", kartu (plat, tanggal · bengkel, pill status, chip jenis, keluhan 2 baris, footer status), "Muat lagi" per 20, tombol "+ Ajukan service" di atas BottomNav. Driver dengan `service-requests:approve`: tab "Pengajuan saya" / "Perlu approve" (`?tab=approval`; di kartu ditambah nama pengaju).
+  - Pill: Belum di-approve (kuning), Disetujui (hijau), Selesai (biru). Chip jenis service: tint merah muda (brand).
+  - Footer: pending "Belum di-approve"; approved "Disetujui oleh **{approver_name}** · {24 Nov, 09.12}"; completed "Selesai · di-approve oleh {approver_name}".
+- **Form** (`/service/baru`, `/service/:id/ubah`): Kendaraan (pemilih yang sama dengan Laporan; awal = kendaraan terpilih hari ini), Jadwal (tanggal, jam pergi opsional, **jam pulang nonaktif** "Isi setelah kembali", tujuan bengkel opsional), Keluhan, Jenis service (checkbox dari server; gagal dimuat → pesan + "Coba lagi", form tetap bisa dikirim). "Lainnya" tanpa input tambahan.
+- **Detail** (`/service/:id`): kartu status, "Data pengajuan" (diajukan oleh + jam `created_at`, plat, driver, tanggal, jam pergi/pulang, bengkel, keluhan, jenis). Tombol di bar bawah sesuai hak akses (B.10): Hapus + Ubah, Approve pengajuan, Isi jam pulang & selesaikan (drawer tanggal + jam), Unduh PDF.
+- **Unduh PDF**: diambil lewat instance axios (`responseType: "blob"`, token sama; body error Blob dibaca ulang agar `message` server tampil). Nama file dari `Content-Disposition` (cadangan `pengajuan-service-{id}.pdf`). Lalu `shareOrSaveFile()` (`shared/utils`): **di HP (Android/iOS)** menu share bila `navigator.canShare({ files })`; desktop atau tanpa dukungan share → unduh langsung `<a download>`; dibatalkan (`AbortError`) → diam; share ditolak karena aktivasi kedaluwarsa → unduh biasa. Tombol: "Menyiapkan PDF…" + nonaktif selama proses; error → toast.
+- Konfirmasi: Approve & Hapus lewat drawer konfirmasi; Selesaikan lewat drawer isi jam pulang.
+- Tidak ada antrean offline untuk Service: aksi butuh sinyal (error jaringan → toast).
+
+### C.12 Notifikasi (`features/notification`, `/notifikasi`) — SLICING, DATA DUMMY
+
+- **Belum ada sumber data**: isi dari `services/dummyNotifications.ts`, status dibaca hanya di memori (hilang saat app dimuat ulang). Push notification (Web Push) ditunda. Mengganti dummy cukup di `createDummyNotifications()` / `notificationStore.ts`; komponen tidak perlu diubah.
+- Header merah "Notifikasi" + tombol "Tandai dibaca" (bila ada yang belum dibaca).
+- Kelompok: Hari ini, Kemarin, Minggu ini (≤ 6 hari), Lebih lama. Waktu: jam (hari ini/kemarin), nama hari singkat ("Sen", minggu ini), tanggal ("24 Nov") bila lebih lama.
+- Baris: kotak ikon berwarna per jenis (disetujui hijau, foto belum terkirim kuning, odometer merah, service baru biru, laporan & versi baru abu-abu), judul tebal, isi, titik merah bila belum dibaca. Diketuk → tandai dibaca + buka halaman terkait (bila ada).
+
 ## D. Batasan
 
-- Jangan ubah backend; jangan panggil endpoint selain 5 di bagian B.
+- Jangan ubah backend; jangan panggil endpoint selain yang ada di bagian B.
 - Jangan set `Content-Type` manual untuk `FormData`; jangan kirim cookie/kredensial.
 - Jangan mengandalkan jam HP untuk "hari ini" kecuali sebagai perkiraan di C.5/C.9.
 - Pesan 422 server ditampilkan apa adanya.

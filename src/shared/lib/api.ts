@@ -38,9 +38,13 @@ export class ApiError extends Error {
     this.fieldErrors = options.fieldErrors ?? {}
   }
 
-  /** Network/5xx boleh dicoba ulang otomatis. */
+  /** Network/5xx boleh dicoba ulang otomatis (403/404 tidak). */
   get retryable(): boolean {
-    return this.kind === "network" || this.kind === "server"
+    if (this.kind === "network") return true
+    return (
+      this.kind === "server" &&
+      (this.status === undefined || this.status >= 500)
+    )
   }
 
   /** Pesan pertama untuk field tertentu (422), bila ada. */

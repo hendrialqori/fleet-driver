@@ -178,7 +178,7 @@ PWA
 - Pemilih kendaraan: satu daftar (tidak dikelompokkan), lokasi ditampilkan di tiap kartu.
 - Panel progres sederhana "N dari 4 foto", tanpa badge/peringatan tambahan.
 - Navigasi bawah 3 tab, Laporan di tengah; tidak ada drawer samping.
-- Service = "Segera hadir".
+- ~~Service = "Segera hadir".~~ Diganti: pengajuan service kendaraan (docs/SPEC.md B.10 & C.11).
 - Hanya Nota BBM yang menampilkan jam.
 
 ## Pertanyaan terbuka (pakai default ini, jangan berhenti untuk bertanya)

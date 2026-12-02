@@ -32,7 +32,10 @@ export function OfflineBanner({
             aria-hidden
           />
         ) : (
-          <CloudOffIcon className="size-5 shrink-0 text-amber-800" aria-hidden />
+          <CloudOffIcon
+            className="size-5 shrink-0 text-amber-800"
+            aria-hidden
+          />
         )}
         <span>
           {online ? "Mengirim " : ""}

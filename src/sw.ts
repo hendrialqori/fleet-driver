@@ -70,7 +70,9 @@ self.addEventListener("message", (event) => {
 async function syncUploads(lastChance: boolean): Promise<void> {
   // Log ringkas untuk debug: terlihat di chrome://serviceworker-internals
   // (HP) dan DevTools → Application → Service workers.
-  console.info(`[sync] mulai ${new Date().toISOString()} lastChance=${lastChance}`)
+  console.info(
+    `[sync] mulai ${new Date().toISOString()} lastChance=${lastChance}`
+  )
   // App sedang tampil di layar: halaman yang mengirim (ada progres dan
   // pemicu sendiri). Bila SW ikut mengirim, keduanya berebut lock dan
   // kegagalan request SW memberi jeda backoff yang membuat halaman ikut
@@ -91,7 +93,8 @@ async function syncUploads(lastChance: boolean): Promise<void> {
   console.info(`[sync] selesai: ${result}`)
   // Beri tahu halaman yang terbuka agar memuat ulang log hari ini.
   const clients = await self.clients.matchAll({ type: "window" })
-  for (const client of clients) client.postMessage({ type: QUEUE_SYNCED_MESSAGE })
+  for (const client of clients)
+    client.postMessage({ type: QUEUE_SYNCED_MESSAGE })
   // Gagal karena jaringan/server: lempar error agar browser menjadwal ulang.
   if (result === "retry") throw new Error("Antrean belum terkirim")
 }

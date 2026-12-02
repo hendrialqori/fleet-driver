@@ -5,8 +5,14 @@ import { PwaUpdater } from "@/components/PwaUpdater"
 import { Toaster } from "@/components/ui/sonner"
 import { AccountPage } from "@/features/account"
 import { GuestRoute, LoginPage, ProtectedRoute } from "@/features/auth"
+import { NotificationPage } from "@/features/notification"
 import { ReportPage } from "@/features/report"
-import { ServicePage } from "@/features/service"
+import {
+  ServiceCreatePage,
+  ServiceDetailPage,
+  ServiceEditPage,
+  ServicePage,
+} from "@/features/service"
 import { AuthLayout } from "@/layouts/AuthLayout"
 import { MainLayout } from "@/layouts/MainLayout"
 import { queryClient } from "@/shared/lib/queryClient"
@@ -29,7 +35,11 @@ const router = createBrowserRouter([
         children: [
           { path: "/", element: <ReportPage /> },
           { path: "/service", element: <ServicePage /> },
+          { path: "/service/baru", element: <ServiceCreatePage /> },
+          { path: "/service/:id", element: <ServiceDetailPage /> },
+          { path: "/service/:id/ubah", element: <ServiceEditPage /> },
           { path: "/akun", element: <AccountPage /> },
+          { path: "/notifikasi", element: <NotificationPage /> },
         ],
       },
     ],
