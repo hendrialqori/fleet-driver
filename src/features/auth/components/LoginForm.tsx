@@ -1,4 +1,4 @@
-import { Loader2Icon } from "lucide-react"
+import { EyeIcon, EyeOffIcon, Loader2Icon } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { useNavigate } from "react-router"
 
@@ -13,6 +13,7 @@ export function LoginForm() {
   const loginMutation = useLogin()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
 
   const error = loginMutation.error
   const usernameError = error?.fieldError("username")
@@ -75,21 +76,43 @@ export function LoginForm() {
         <Label htmlFor="password" className="text-sm text-zinc-900">
           Password
         </Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          enterKeyHint="go"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value)
-            clearError()
-          }}
-          aria-invalid={passwordError ? true : undefined}
-          aria-describedby={passwordError ? "password-error" : undefined}
-          className="h-12 rounded-xl bg-white px-4 text-[16px] md:text-[16px]"
-        />
+        <div className="relative">
+          <Input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value)
+              clearError()
+            }}
+            aria-invalid={passwordError ? true : undefined}
+            aria-describedby={passwordError ? "password-error" : undefined}
+            // Tombol "lihat" bawaan Edge disembunyikan: sudah ada tombol sendiri.
+            className="h-12 rounded-xl bg-white pr-12 pl-4 text-[16px] md:text-[16px] [&::-ms-reveal]:hidden"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={
+              showPassword ? "Sembunyikan password" : "Tampilkan password"
+            }
+            aria-pressed={showPassword}
+            aria-controls="password"
+            className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-600 focus-visible:ring-3 focus-visible:ring-primary/30 focus-visible:outline-none active:bg-zinc-100"
+          >
+            {showPassword ? (
+              <EyeOffIcon className="size-5" aria-hidden />
+            ) : (
+              <EyeIcon className="size-5" aria-hidden />
+            )}
+          </button>
+        </div>
         {passwordError && (
           <p id="password-error" className="text-sm text-destructive">
             {passwordError}
