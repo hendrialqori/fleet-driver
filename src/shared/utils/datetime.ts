@@ -110,7 +110,7 @@ const dayMonthFormat = new Intl.DateTimeFormat("id-ID", {
 })
 
 // Intl id-ID memberi "Agu"/"Agt" tergantung engine dan kadang titik ("Des.").
-const tidyMonth = (s: string) => s.replace(/./g, "")
+const tidyMonth = (s: string) => s.replace(/\./g, "")
 
 /** "Senin, 1 Des 2026" */
 export function formatShortDate(value: DateInput): string {
@@ -155,7 +155,9 @@ export function formatDayKey(dayKey: string): string {
 
 /** "Baru saja", "5 menit lalu", "3 jam lalu", "2 hari lalu", lalu "24 Nov". */
 export function formatRelativeTime(value: DateInput, now = Date.now()): string {
-  const minutes = Math.floor(Math.max(0, now - toDate(value).getTime()) / 60_000)
+  const minutes = Math.floor(
+    Math.max(0, now - toDate(value).getTime()) / 60_000
+  )
   if (minutes < 1) return "Baru saja"
   if (minutes < 60) return `${minutes} menit lalu`
   const hours = Math.floor(minutes / 60)
