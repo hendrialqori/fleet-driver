@@ -8,6 +8,8 @@ interface ImportMetaEnv {
    * dijadikan relatif agar lewat proxy Nginx / Vite (satu origin).
    */
   readonly VITE_MEDIA_ORIGIN?: string
+  /** "true" = tes di HP lewat ngrok (lihat vite.config.ts & api.ts). Production: false. */
+  readonly VITE_USE_NGROK?: string
 }
 
 interface ImportMeta {

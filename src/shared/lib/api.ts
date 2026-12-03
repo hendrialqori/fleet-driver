@@ -142,9 +142,17 @@ export function toApiError(error: unknown): ApiError {
 // ---------------------------------------------------------------------------
 // Instance
 
+// Dev lewat ngrok gratis (VITE_USE_NGROK=true): tanpa header ini
+// ngrok membalas request API — terutama dari service worker yang tidak
+// membawa cookie ngrok — dengan halaman peringatan HTML.
+const tunnelHeaders: Record<string, string> =
+  import.meta.env.VITE_USE_NGROK === "true"
+    ? { "ngrok-skip-browser-warning": "1" }
+    : {}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
-  headers: { Accept: "application/json" },
+  headers: { Accept: "application/json", ...tunnelHeaders },
   withCredentials: false,
   timeout: 60_000,
 })
