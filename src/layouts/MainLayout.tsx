@@ -1,6 +1,9 @@
 import { Outlet, useLocation } from "react-router"
 
-import { useUnreadNotificationCount } from "@/features/notification"
+import {
+  usePushResync,
+  useUnreadNotificationCount,
+} from "@/features/notification"
 import { useDraftMaintenance, useDrafts } from "@/features/report"
 import { useQueueRunner } from "@/features/upload-queue"
 
@@ -18,6 +21,7 @@ export function MainLayout() {
   const showNav = !pathname.startsWith("/service/")
   const { count: draftCount } = useDrafts()
   const unreadNotifications = useUnreadNotificationCount()
+  usePushResync()
   useDraftMaintenance()
   useQueueRunner()
 

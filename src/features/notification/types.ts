@@ -1,24 +1,14 @@
-export type NotificationKind =
-  | "service_approved"
-  | "service_new"
-  | "upload_pending"
-  | "odometer_missing"
-  | "report_complete"
-  | "app_update"
+import type { InfiniteData } from "@tanstack/react-query"
 
-export interface AppNotification {
-  id: string
-  kind: NotificationKind
-  title: string
-  body: string
-  /** Epoch ms. */
-  createdAt: number
-  read: boolean
-  /** Halaman yang dibuka saat notifikasi diketuk. */
-  to?: string
-}
+import type {
+  DriverNotification,
+  NotificationsResponse,
+} from "@/shared/types/api"
+
+/** Cache `useInfiniteQuery` daftar notifikasi. */
+export type NotificationsData = InfiniteData<NotificationsResponse, number>
 
 export interface NotificationGroup {
   label: string
-  items: AppNotification[]
+  items: DriverNotification[]
 }

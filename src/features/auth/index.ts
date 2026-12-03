@@ -1,4 +1,5 @@
 export { DriverAvatar } from "./components/DriverAvatar"
+export { DriverPositionBadge } from "./components/DriverPositionBadge"
 export { GuestRoute } from "./components/GuestRoute"
 export { LoginForm } from "./components/LoginForm"
 export { LoginPage } from "./components/LoginPage"

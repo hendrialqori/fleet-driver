@@ -13,4 +13,8 @@ export const queryKeys = {
   serviceRequest: (driverId: number, id: number) =>
     ["service-request", driverId, id] as const,
   serviceTypes: ["service-types"] as const,
+  notifications: (driverId: number) => ["notifications", driverId] as const,
+  notificationsUnread: (driverId: number) =>
+    ["notifications-unread", driverId] as const,
+  pushPublicKey: ["push-public-key"] as const,
 }

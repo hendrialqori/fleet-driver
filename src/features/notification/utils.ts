@@ -1,13 +1,11 @@
+import type { DriverNotification } from "@/shared/types/api"
 import {
   dayKeyDaysAgoWIB,
   dayKeyWIB,
-  formatDayMonth,
-  formatTime,
-  formatWeekdayShort,
   todayKeyWIB,
 } from "@/shared/utils/datetime"
 
-import type { AppNotification, NotificationGroup } from "./types"
+import type { NotificationGroup, NotificationsData } from "./types"
 
 type Bucket = "today" | "yesterday" | "week" | "older"
 
@@ -18,21 +16,20 @@ const LABEL: Record<Bucket, string> = {
   older: "Lebih lama",
 }
 
-function bucketOf(createdAt: number): Bucket {
+function bucketOf(createdAt: string): Bucket {
   const key = dayKeyWIB(createdAt)
   if (key === todayKeyWIB()) return "today"
   if (key === dayKeyDaysAgoWIB(1)) return "yesterday"
   return key >= dayKeyDaysAgoWIB(6) ? "week" : "older"
 }
 
-/** Kelompok Hari ini / Kemarin / Minggu ini / Lebih lama, terbaru dulu. */
+/** Kelompok Hari ini / Kemarin / Minggu ini / Lebih lama (urutan server). */
 export function groupNotifications(
-  items: readonly AppNotification[]
+  items: readonly DriverNotification[]
 ): NotificationGroup[] {
-  const sorted = [...items].sort((a, b) => b.createdAt - a.createdAt)
-  const groups = new Map<Bucket, AppNotification[]>()
-  for (const item of sorted) {
-    const bucket = bucketOf(item.createdAt)
+  const groups = new Map<Bucket, DriverNotification[]>()
+  for (const item of items) {
+    const bucket = bucketOf(item.created_at)
     groups.set(bucket, [...(groups.get(bucket) ?? []), item])
   }
   return (["today", "yesterday", "week", "older"] as const)
@@ -40,10 +37,17 @@ export function groupNotifications(
     .map((b) => ({ label: LABEL[b], items: groups.get(b) ?? [] }))
 }
 
-/** Jam untuk hari ini/kemarin, nama hari untuk minggu ini, tanggal bila lebih lama. */
-export function notificationTime(createdAt: number): string {
-  const bucket = bucketOf(createdAt)
-  if (bucket === "today" || bucket === "yesterday") return formatTime(createdAt)
-  if (bucket === "week") return formatWeekdayShort(createdAt)
-  return formatDayMonth(createdAt)
+/** Ubah notifikasi di semua halaman cache (untuk optimistic update). */
+export function mapNotifications(
+  data: NotificationsData | undefined,
+  update: (n: DriverNotification) => DriverNotification
+): NotificationsData | undefined {
+  if (!data) return data
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      data: page.data.map(update),
+    })),
+  }
 }

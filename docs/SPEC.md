@@ -31,7 +31,7 @@ Jangan tambah state manager (Zustand/Redux). Antrean upload memakai store kecil 
 | `/login` | Login | `AuthLayout` | hanya jika belum login |
 | `/` | Laporan hari ini | `MainLayout` | wajib login |
 | `/service` | Daftar pengajuan service (+ tab "Perlu approve" untuk supervisor, `?tab=approval`) | `MainLayout` | wajib login |
-| `/notifikasi` | Notifikasi (C.12, dummy) | `MainLayout` | wajib login |
+| `/notifikasi` | Notifikasi (C.12) | `MainLayout` | wajib login |
 | `/service/baru` | Form "Ajukan service" | `MainLayout` (tanpa BottomNav) | wajib login |
 | `/service/:id` | Detail pengajuan | `MainLayout` (tanpa BottomNav) | wajib login |
 | `/service/:id/ubah` | Ubah pengajuan (pemilik & `pending`) | `MainLayout` (tanpa BottomNav) | wajib login |
@@ -117,7 +117,7 @@ Prompt backend menyebut wrapper `fetch`; di proyek ini dipakai **axios** dengan 
 Layar: Login, Laporan hari ini, Laporan sebelum pilih kendaraan, Drawer pilih kendaraan, Offline + antrean upload, Service, Akun.
 
 - Warna utama `#C1121F`, latar `#F4F4F5`, teks `#18181B`, teks sekunder `#52525B`, garis `#E4E4E7`. Font Inter. Radius kartu 14–16px, tombol 12px, tinggi tombol utama 50px, target sentuh ≥ 44px.
-- Header merah berisi avatar inisial (atau `driver.photo_url`), "Halo, {fullname}", tanggal hari ini (WIB), status Online/Offline. Aksen rangkong `hornbill-white.png` di kanan header (dekoratif, `aria-hidden`).
+- Header merah berisi avatar inisial (atau `driver.photo_url`), "Halo, {fullname}", tanggal hari ini (WIB), badge jabatan (C.10), status Online/Offline. Aksen rangkong `hornbill-white.png` di kanan header (dekoratif, `aria-hidden`).
 - Kartu kendaraan menumpang di bawah header (margin negatif, `position: relative` agar tidak tertutup header).
 - Logo PB1 di Login (lingkaran putih 72px) dan di footer Akun.
 
@@ -163,7 +163,7 @@ Body JSON `{ "username": "budi", "password": "rahasia" }`. Username tidak peka h
   "token": "eyJ...",
   "token_type": "Bearer",
   "expires_in": 604800,
-  "driver": { "id": 12, "username": "budi", "fullname": "Budi Santoso", "photo_url": null }
+  "driver": { "id": 12, "username": "budi", "fullname": "Budi Santoso", "position": "driver", "photo_url": null, "permissions": ["service-requests:create"] }
 }
 ```
 
@@ -179,7 +179,9 @@ Body JSON `{ "username": "budi", "password": "rahasia" }`. Username tidak peka h
 
 ### B.5 `GET /me` (token)
 
-`{ "driver": { "id": 12, "username": "budi", "fullname": "Budi Santoso", "photo_url": null } }`
+`{ "driver": { "id": 12, "username": "budi", "fullname": "Budi Santoso", "position": "driver", "photo_url": null, "permissions": ["service-requests:create"] } }`
+
+`position`: `driver` | `supervisor-driver` — hanya untuk tampilan (`positionLabel()` di `features/auth/utils.ts`: "Driver" / "Supervisor Driver", nilai lain/kosong → "Driver"). Hak akses tetap dari `permissions`.
 
 ### B.6 `GET /vehicles` (token)
 
@@ -335,6 +337,30 @@ Base URL sama (`/api/driver`). Tanggal dikirim `YYYY-MM-DD`, waktu di respons IS
   - Server memeriksa aturan yang sama → `403` + pesan bila tidak boleh.
 - `vehicle`/`driver` bisa `null` (pakai `plate_number`). `approver_role`: `supervisor` / `admin` → "Supervisor" / "Admin".
 - Error: 401 seperti fitur lain; 403/404 `{ message }` → tampilkan apa adanya lalu muat ulang data; 422 → pesan di bawah field (`service_types.N` ke field induk). 403/404 tidak di-retry otomatis.
+
+### B.11 Notifikasi & Web Push (token)
+
+Base URL sama (`/api/driver`). Tipe di `shared/types/api.ts` (`DriverNotification`, `NotificationsResponse`, …). Notifikasi dibuat server lewat queue (bisa terlambat beberapa detik), disimpan untuk halaman Notifikasi dan dikirim sebagai push.
+
+| `type` | Penerima | Kapan |
+|---|---|---|
+| `service_request_submitted` | Supervisor (kecuali pengajunya sendiri) | Pengajuan service baru, menunggu approve |
+| `service_request_approved` | Driver pengaju | Pengajuannya di-approve (supervisor di PWA / admin di website) |
+
+`type` bisa bertambah → ikon umum. Push uji: `type: "test"`, `service_request_id: null`.
+
+| Kebutuhan | Method & URL |
+|---|---|
+| Daftar | `GET /notifications?page=` (20/halaman, terbaru dulu) → `{ data: [{ id (uuid), type, title, description, service_request_id, read, created_at }], current_page, last_page, per_page, total, unread_count }` |
+| Jumlah belum dibaca (badge) | `GET /notifications/unread-count` → `{ unread_count }` |
+| Tandai dibaca | `POST /notifications/{id}/read` → 204 (milik driver lain → 404) |
+| Tandai semua dibaca | `POST /notifications/read-all` → 204 |
+| Kunci VAPID | `GET /push-subscriptions/public-key` → `{ public_key: string \| null }` (`null` = push belum diatur: pengaturan push disembunyikan) |
+| Daftarkan HP ini | `POST /push-subscriptions` body `subscription.toJSON()` → 204 (422 bila tidak valid) |
+| Hapus langganan HP ini | `DELETE /push-subscriptions` body `{ endpoint }` → 204 |
+| Kirim push uji | `POST /push-subscriptions/test` → `{ sent, failed, expired }` |
+
+Payload push (diterima `src/sw.ts`): `{ title, body, type, service_request_id, tag }` (`tag` = `<type>-<id>`).
 
 ## C. Perilaku fitur
 
@@ -561,9 +587,10 @@ Tanpa library persist tambahan:
 
 Navigasi bawah 4 tab: Akun · Laporan · Service · Notifikasi (badge angka merah = belum dibaca, "9+" bila > 9).
 
-- Header merah "Akun" (`components/PageHeader`, sama dengan Service & Notifikasi), lalu kartu profil: foto `driver.photo_url` atau inisial, `fullname`, `@username · Driver`.
+- Header merah "Akun" (`components/PageHeader`, sama dengan Service & Notifikasi), lalu kartu profil: foto `driver.photo_url` atau inisial, `fullname`, `@username`, lalu badge jabatan `DriverPositionBadge` (`driver.position`; "Supervisor Driver" beraksen merah muda/merah, "Driver" abu-abu). Badge yang sama ada di header Laporan.
 - Grup "Aplikasi" juga berisi "Pasang aplikasi di HP" (ikon unduh, chevron) bila `canInstall`.
 - Grup "Aplikasi": Antrean unggah (badge jumlah) → `UploadQueueDrawer`; Sinkronkan kendaraan (ikon refresh berputar saat proses, kanan: jam/tanggal sinkron terakhir; ambil ulang `GET /vehicles`, simpan ke cache C.7, toast "Data kendaraan diperbarui · N kendaraan" atau pesan error); Penyimpanan offline (perkiraan ukuran dari `navigator.storage.estimate()`).
+- Kartu "Notifikasi" (C.12, hanya bila server punya `public_key`): toggle "Notifikasi di HP ini" + "Kirim notifikasi uji" (toast hasil `sent`/`failed`); keterangan untuk izin diblokir dan untuk iPhone yang belum ditambahkan ke Layar Utama.
 - Grup "Akun": Keluar (merah) + catatan "Foto yang belum terkirim akan tetap tersimpan di HP ini."
 - Footer: logo PB1 + "CV. Putra Borneo Satu · v{versi dari package.json}".
 
@@ -580,12 +607,19 @@ Navigasi bawah 4 tab: Akun · Laporan · Service · Notifikasi (badge angka mera
 - Konfirmasi: Approve & Hapus lewat drawer konfirmasi; Selesaikan lewat drawer isi jam pulang.
 - Tidak ada antrean offline untuk Service: aksi butuh sinyal (error jaringan → toast).
 
-### C.12 Notifikasi (`features/notification`, `/notifikasi`) — SLICING, DATA DUMMY
+### C.12 Notifikasi & Web Push (`features/notification`, `/notifikasi`)
 
-- **Belum ada sumber data**: isi dari `services/dummyNotifications.ts`, status dibaca hanya di memori (hilang saat app dimuat ulang). Push notification (Web Push) ditunda. Mengganti dummy cukup di `createDummyNotifications()` / `notificationStore.ts`; komponen tidak perlu diubah.
-- Header merah "Notifikasi" + tombol "Tandai dibaca" (bila ada yang belum dibaca).
-- Kelompok: Hari ini, Kemarin, Minggu ini (≤ 6 hari), Lebih lama. Waktu: jam (hari ini/kemarin), nama hari singkat ("Sen", minggu ini), tanggal ("24 Nov") bila lebih lama.
-- Baris: kotak ikon berwarna per jenis (disetujui hijau, foto belum terkirim kuning, odometer merah, service baru biru, laporan & versi baru abu-abu), judul tebal, isi, titik merah bila belum dibaca. Diketuk → tandai dibaca + buka halaman terkait (bila ada).
+- **Data** dari B.11 lewat TanStack Query: daftar `['notifications', driverId]` (`useInfiniteQuery`, "Muat lagi"), badge `['notifications-unread', driverId]`, kunci `['push-public-key']`. Tidak di-cache offline (offline → state error + "Coba lagi").
+- Header merah "Notifikasi" + tombol "Tandai dibaca" (`read-all`) bila `unread_count > 0`.
+- Kelompok: Hari ini, Kemarin, Minggu ini (≤ 6 hari), Lebih lama (urutan server). Waktu relatif: "Baru saja", "5 menit lalu", "3 jam lalu", "2 hari lalu", lalu "24 Nov".
+- Baris: kotak ikon per `type` (`service_request_submitted` kunci pas biru, `service_request_approved` centang hijau, lainnya lonceng abu-abu), judul tebal, `description`, latar merah muda + titik merah bila belum dibaca. State: skeleton, error + "Coba lagi", kosong "Belum ada notifikasi".
+- Diketuk → `POST /notifications/{id}/read` optimistic (daftar & badge diubah dulu; gagal/404 → muat ulang) lalu buka `/service/{service_request_id}` (tanpa id: tetap di halaman).
+- **Badge** (tab Notifikasi, "9+" bila > 9) dari `unread-count`: saat app dibuka, kembali `visible`, tiap 30 dtk selama terlihat, setelah push diterima, setelah tandai dibaca; respons daftar juga mengisinya. `navigator.setAppBadge`/`clearAppBadge` bila didukung.
+- **Service worker** (`src/sw.ts`, satu-satunya SW): `push` → `showNotification(title, { body, tag, icon, data })` (suara sistem, tanpa ikon badge monokrom) lalu `postMessage({ type: 'push-received', payload })` ke semua tab. `notificationclick` → tutup, fokuskan tab yang ada lalu `postMessage({ type: 'navigate', path })` (router pindah tanpa reload; `setupNotificationEvents` di `App.tsx`), tanpa tab → `openWindow(path)`. Path: `/service/{id}` atau `/notifikasi` bila id null. Push dari SW tidak menandai dibaca (payload tidak membawa id notifikasi).
+- `push-received` di halaman: badge dimuat ulang, daftar dipangkas ke halaman pertama lalu dimuat ulang, daftar & detail pengajuan terkait di-invalidate.
+- **Langganan** (`services/pushSubscription.ts`, `usePushSubscription`): status `unsupported` (tanpa serviceWorker/PushManager/Notification, atau iPhone/iPad bukan mode standalone), `denied`, `off`, `on`. Aktifkan hanya dari toggle: `Notification.requestPermission()` (sebelum `await` lain) → `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` (langganan dengan kunci lain di-unsubscribe dulu) → `POST /push-subscriptions` (gagal → unsubscribe lokal). Matikan: `DELETE` lalu `unsubscribe()`.
+- App dibuka dalam keadaan login + izin `granted` → `getSubscription()`, bila ada kirim ulang `POST /push-subscriptions` (`usePushResync` di `MainLayout`, sekali per driver per app dibuka).
+- **Logout manual**: `disablePushBeforeLogout()` (DELETE selagi token ada, maks 5 dtk, lalu `unsubscribe()`) baru `logout()`; gagal tetap logout. Logout karena 401 tidak bisa DELETE (token sudah tidak berlaku); langganan lokal dikirim ulang dengan token driver yang login berikutnya.
 
 ## D. Batasan
 

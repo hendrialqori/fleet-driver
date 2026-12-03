@@ -3,11 +3,19 @@
 export type PhotoField =
   "odometer_start" | "odometer_end" | "fuel_from_zero" | "fuel_receipt"
 
+export type DriverPosition = "driver" | "supervisor-driver"
+
 export interface Driver {
   id: number
   username: string
   fullname: string
   photo_url: string | null
+  /**
+   * Jabatan, hanya untuk tampilan (label lewat `positionLabel()`). Hak akses
+   * tetap dari `permissions`. Opsional: data login lama di HP belum
+   * membawanya sampai `GET /me` dimuat.
+   */
+  position?: DriverPosition
   /**
    * Hak akses, mis. `service-requests:create` (semua driver) dan
    * `service-requests:approve` (supervisor). Opsional: data login lama di HP
@@ -116,4 +124,42 @@ export interface ServiceRequestBody {
 
 export interface ServiceCompletionBody {
   returned_at: string // "YYYY-MM-DD HH:MM" WIB
+}
+
+// ---------------------------------------------------------------------------
+// Notifikasi & Web Push
+
+/**
+ * Notifikasi tersimpan di server. `type` dikenal: `service_request_submitted`
+ * (supervisor) dan `service_request_approved` (driver pengaju); type baru
+ * bisa muncul nanti → tampil dengan ikon umum.
+ */
+export interface DriverNotification {
+  id: string
+  type: string
+  title: string
+  description: string
+  service_request_id: number | null
+  read: boolean
+  created_at: string // ISO 8601
+}
+
+/** `GET /notifications?page=` (20 per halaman, terbaru dulu). */
+export interface NotificationsResponse extends Paginated<DriverNotification> {
+  unread_count: number
+}
+
+export interface UnreadCountResponse {
+  unread_count: number
+}
+
+/** `null` = push belum diatur di server: pengaturan push disembunyikan. */
+export interface PushPublicKeyResponse {
+  public_key: string | null
+}
+
+export interface PushTestResponse {
+  sent: number
+  failed: number
+  expired: number
 }

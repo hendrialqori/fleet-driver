@@ -152,3 +152,15 @@ export function dayKeyDaysAgoWIB(days: number): string {
 export function formatDayKey(dayKey: string): string {
   return formatDate(`${dayKey}T12:00:00${OFFSET_LABEL}`)
 }
+
+/** "Baru saja", "5 menit lalu", "3 jam lalu", "2 hari lalu", lalu "24 Nov". */
+export function formatRelativeTime(value: DateInput, now = Date.now()): string {
+  const minutes = Math.floor(Math.max(0, now - toDate(value).getTime()) / 60_000)
+  if (minutes < 1) return "Baru saja"
+  if (minutes < 60) return `${minutes} menit lalu`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} jam lalu`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days} hari lalu`
+  return formatDayMonth(value)
+}

@@ -5,7 +5,10 @@ import { PwaUpdater } from "@/components/PwaUpdater"
 import { Toaster } from "@/components/ui/sonner"
 import { AccountPage } from "@/features/account"
 import { GuestRoute, LoginPage, ProtectedRoute } from "@/features/auth"
-import { NotificationPage } from "@/features/notification"
+import {
+  NotificationPage,
+  setupNotificationEvents,
+} from "@/features/notification"
 import { ReportPage } from "@/features/report"
 import {
   ServiceCreatePage,
@@ -46,6 +49,10 @@ const router = createBrowserRouter([
   },
   { path: "*", element: <Navigate to="/" replace /> },
 ])
+
+// Notifikasi push diketuk saat app sudah terbuka: SW memfokuskan tab ini lalu
+// meminta pindah halaman lewat router (tanpa memuat ulang).
+setupNotificationEvents((path) => void router.navigate(path))
 
 export function App() {
   return (

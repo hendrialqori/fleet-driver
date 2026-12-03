@@ -10,7 +10,16 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { PageHeader } from "@/components/PageHeader"
-import { DriverAvatar, logout, useSession } from "@/features/auth"
+import {
+  DriverAvatar,
+  DriverPositionBadge,
+  logout,
+  useSession,
+} from "@/features/auth"
+import {
+  disablePushBeforeLogout,
+  NotificationSettingsCard,
+} from "@/features/notification"
 import { useDrafts } from "@/features/report"
 import { UploadQueueDrawer, useUploadQueue } from "@/features/upload-queue"
 import { useSyncVehicles } from "@/features/vehicle"
@@ -33,6 +42,7 @@ export function AccountPage() {
   const { drafts } = useDrafts()
   const [queueOpen, setQueueOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const fleet = useSyncVehicles()
   // Menu pasang hanya bila dialog pasang tersedia (belum terpasang, Chromium).
   const install = useInstallPrompt()
@@ -58,9 +68,17 @@ export function AccountPage() {
     }
   }
 
+  /** Hapus langganan push HP ini di server selagi token ada, lalu keluar. */
+  async function signOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    await disablePushBeforeLogout()
+    logout()
+  }
+
   function handleLogout() {
     if (unsent > 0) setConfirmOpen(true)
-    else logout()
+    else void signOut()
   }
 
   return (
@@ -81,8 +99,9 @@ export function AccountPage() {
               {driver?.fullname}
             </p>
             <p className="truncate text-base text-zinc-600">
-              @{driver?.username} · Driver
+              @{driver?.username}
             </p>
+            <DriverPositionBadge driver={driver} className="mt-1.5" />
           </div>
         </section>
 
@@ -139,15 +158,18 @@ export function AccountPage() {
           />
         </div>
 
+        <NotificationSettingsCard />
+
         <h2 className="px-1 pt-6 pb-2 text-sm font-semibold tracking-wider text-zinc-600 uppercase">
           Akun
         </h2>
         <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
           <AccountMenuItem
             icon={LogOutIcon}
-            label="Keluar"
+            label={signingOut ? "Keluar…" : "Keluar"}
             destructive
             onClick={handleLogout}
+            disabled={signingOut}
           />
         </div>
         <p className="px-1 pt-3 text-sm text-zinc-600">
@@ -167,7 +189,7 @@ export function AccountPage() {
         unsentCount={unsent}
         onConfirm={() => {
           setConfirmOpen(false)
-          logout()
+          void signOut()
         }}
       />
     </div>

@@ -75,3 +75,14 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 5: skenario "tutup app lalu buka lagi saat offline" butuh cache offline + service worker (Fase 6) — antrean di IndexedDB sudah terbukti bertahan; tampilan laporan offline diuji di Fase 6.
 - Fase 6 (tes manual di HP): pasang dari Chrome Android, ikon & splash merah PB1, mode pesawat. Service worker butuh HTTPS atau localhost — untuk tes via IP LAN pakai `chrome://inspect` port forwarding atau tunnel HTTPS.
 - iOS Safari tidak punya `beforeinstallprompt`: kartu "Pasang di HP" tidak muncul di iPhone (pasang manual lewat Share → Add to Home Screen).
+
+## Notifikasi + Web Push (2026-12-03, branch `feat/service-notifikasi`)
+
+- [x] Data dummy notifikasi diganti endpoint B.11 (`/notifications…`): daftar + "Muat lagi", tandai dibaca (optimistic) / tandai semua, state loading/error/kosong, waktu relatif, ikon per `type` (type tak dikenal → lonceng).
+- [x] Badge belum dibaca dari `unread-count`: buka app, kembali terlihat, tiap 30 dtk, push masuk, setelah tandai dibaca; `setAppBadge` bila didukung.
+- [x] `src/sw.ts`: `push` (showNotification + `push-received` ke semua tab) dan `notificationclick` (fokus tab yang ada → navigasi router, atau `openWindow`).
+- [x] Langganan push (`usePushSubscription`): kartu "Notifikasi" di Akun (toggle + kirim uji + keterangan denied/iPhone), kirim ulang langganan saat app dibuka, DELETE langganan sebelum logout manual.
+- [x] Komponen shadcn baru: `switch`.
+- [x] `tsc -b`, lint, build lolos.
+- [ ] Tes manual di HP (butuh HTTPS + backend dengan VAPID): supervisor menerima push saat driver lain mengajukan; driver menerima push saat di-approve; ketuk push → detail pengajuan yang benar (app tertutup dan terbuka); logout → langganan terhapus di server; iPhone: hanya setelah Tambahkan ke Layar Utama (iOS 16.4+).
+- Catatan: belum ada ikon `badge` monokrom untuk status bar Android (sementara Android memakai ikon bawaan). Tambahkan `public/icons/badge-96x96.png` (putih transparan) lalu isi `badge` di `handlePush` (`src/sw.ts`).

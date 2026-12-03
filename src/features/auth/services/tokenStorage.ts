@@ -122,7 +122,8 @@ export function updateStoredDriver(driver: Driver) {
   const same =
     auth.driver.username === driver.username &&
     auth.driver.fullname === driver.fullname &&
-    auth.driver.photo_url === driver.photo_url
+    auth.driver.photo_url === driver.photo_url &&
+    auth.driver.position === driver.position
   if (same) return
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...auth, driver }))
   emit()

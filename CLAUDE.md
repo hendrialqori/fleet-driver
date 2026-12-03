@@ -63,7 +63,7 @@ src/
 - TypeScript strict, **tanpa `any`** (pakai `unknown` + penyempitan). Tipe API ada di `shared/types/api.ts` — jangan diduplikasi.
 - Semua HTTP lewat instance axios di `shared/lib/api.ts`; jangan `fetch` langsung. Error selalu `ApiError` dengan `kind`: `network | unauthorized | validation | too_large | server`.
 - `FormData`: **jangan set `Content-Type` manual**. Jangan kirim cookie (`withCredentials: false`).
-- Server state lewat TanStack Query (query key di `shared/lib/queryKeys.ts`: `['me']`, `['vehicles', driverId]`, `['today-log', driverId]`, `['service-requests', driverId, scope]`, `['service-request', driverId, id]`, `['service-types']`). Setelah POST sukses pakai `setQueryData` dari respons, bukan refetch.
+- Server state lewat TanStack Query (query key di `shared/lib/queryKeys.ts`: `['me']`, `['vehicles', driverId]`, `['today-log', driverId]`, `['service-requests', driverId, scope]`, `['service-request', driverId, id]`, `['service-types']`, `['notifications', driverId]`, `['notifications-unread', driverId]`, `['push-public-key']`). Setelah POST sukses pakai `setQueryData` dari respons, bukan refetch.
 - State antrean/draf: store idb-keyval + `useSyncExternalStore`, bukan Context besar atau library.
 - Semua teks UI **Bahasa Indonesia**. Pesan 422 dari server ditampilkan apa adanya.
 - Waktu/tanggal: selalu lewat `shared/utils/datetime.ts` (zona **Asia/Pontianak**, ISO dengan offset `+07:00`). Jangan `toISOString()` untuk nilai yang dikirim ke API.
@@ -72,7 +72,7 @@ src/
 
 ## Aturan domain (jangan dilanggar)
 
-1. Endpoint hanya yang ada di SPEC bagian B: laporan (`POST /login`, `GET /me`, `GET /vehicles`, `GET|POST /activity-logs/today`) dan Service (`/service-types`, `/service-requests…`, SPEC B.10). Backend tidak boleh diubah.
+1. Endpoint hanya yang ada di SPEC bagian B: laporan (`POST /login`, `GET /me`, `GET /vehicles`, `GET|POST /activity-logs/today`) Service (`/service-types`, `/service-requests…`, SPEC B.10), dan Notifikasi/Web Push (`/notifications…`, `/push-subscriptions…`, SPEC B.11). Backend tidak boleh diubah.
 2. Foto yang diambil → **draf** (IndexedDB). Baru masuk **antrean upload** setelah driver menekan **Simpan Perubahan**. Tombol aktif hanya bila ada draf.
 3. Semua upload lewat antrean (online maupun offline), satu request per foto, berurutan. Satu item per field — foto baru menggantikan yang lama.
 4. `plate_number` hanya dikirim pada upload pertama hari itu (log `null`). Setelah log ada **atau** antrean hari ini berisi item → kendaraan **terkunci**, tidak ada tombol Ganti.
@@ -89,6 +89,7 @@ src/
 - `createObjectURL` → selalu `revokeObjectURL` saat pratinjau diganti/unmount.
 - Service worker **tidak** boleh cache `/api/driver/*` (data per driver); cache data API ditangani `shared/lib/offlineCache.ts`.
 - `src/sw.ts` (Background Sync antrean) mengimpor `features/upload-queue/background.ts` → `services/queueSend.ts` → `shared/lib/*`. Modul di jalur itu **tidak boleh** memakai `window`, `document`, `localStorage`, React, atau queryClient (dicek `tsconfig.sw.json`, lib WebWorker).
+- Push: `src/sw.ts` menangani `push`/`notificationclick`; kontrak pesan SW ↔ halaman di `shared/lib/pushMessages.ts`. `Notification.requestPermission()` harus dipanggil langsung dari klik. Logout manual menghapus langganan di server **sebelum** token dihapus.
 - Rate limit login dikembalikan sebagai **422**, bukan 429.
 - `GET /vehicles` mengembalikan array langsung, bukan `{ data }`.
 - Jangan logout karena error jaringan saat start (offline harus tetap bisa masuk dengan cache).

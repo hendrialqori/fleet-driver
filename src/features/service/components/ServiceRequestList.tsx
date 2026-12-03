@@ -1,12 +1,12 @@
 import { Loader2Icon, WrenchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 
 import { useServiceRequests } from "../hooks/useServiceRequests"
 import type { ServiceListScope } from "../types"
 import { errorMessage } from "../utils"
 import { ServiceRequestCard } from "./ServiceRequestCard"
+import { ServiceRequestCardSkeleton } from "./ServiceRequestCardSkeleton"
 
 /** Satu daftar pengajuan (scope) dengan "Muat lagi". */
 export function ServiceRequestList({ scope }: { scope: ServiceListScope }) {
@@ -27,11 +27,17 @@ export function ServiceRequestList({ scope }: { scope: ServiceListScope }) {
       </h2>
 
       {query.isPending ? (
-        <div className="flex flex-col gap-3" aria-busy>
-          {[0, 1].map((i) => (
-            <Skeleton key={i} className="h-44 rounded-2xl" />
+        <ul
+          className="flex flex-col gap-3"
+          aria-busy
+          aria-label="Memuat daftar pengajuan"
+        >
+          {[0, 1, 2].map((i) => (
+            <li key={i}>
+              <ServiceRequestCardSkeleton showDriver={scope === "approval"} />
+            </li>
           ))}
-        </div>
+        </ul>
       ) : query.isError && requests.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-5 text-center">
           <p className="text-base text-zinc-700">
