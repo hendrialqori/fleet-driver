@@ -1,6 +1,9 @@
 import { cn } from "cn"
 import { CheckIcon, Loader2Icon, PlusIcon, RotateCwIcon } from "lucide-react"
+import { memo } from "react"
 
+import { useUploadProgress } from "@/features/upload-queue"
+import type { PhotoField } from "@/shared/types/api"
 import { formatTime } from "@/shared/utils/datetime"
 
 import type { PhotoFieldMeta } from "../constants"
@@ -11,11 +14,11 @@ import { PhotoSlotStatus, queuedText } from "./PhotoSlotStatus"
 interface PhotoSlotProps {
   meta: PhotoFieldMeta
   state: SlotState
-  onOpen?: () => void
-  onRetry?: () => void
+  onOpen?: (field: PhotoField) => void
+  onRetry?: (queueItemId: string) => void
 }
 
-function statusText(state: SlotState): string {
+function statusText(state: SlotState, progress: number | undefined): string {
   switch (state.status) {
     case "locked":
       return "Terkunci sampai kendaraan dipilih"
@@ -28,7 +31,7 @@ function statusText(state: SlotState): string {
     case "queued":
       return queuedText(state.waiting)
     case "uploading":
-      return `Mengirim… ${Math.round(state.progress ?? 0)}%`
+      return `Mengirim… ${Math.round(progress ?? 0)}%`
     case "failed":
       return state.error ?? "Gagal dikirim"
     case "sent":
@@ -40,10 +43,39 @@ function statusText(state: SlotState): string {
 
 const SLOT_BOX = "relative h-[158px] overflow-hidden rounded-2xl"
 
-export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
-  const { status } = state
+// `state` dibuat ulang setiap status kotak mana pun berubah; bandingkan isinya
+// agar hanya kotak yang benar-benar berubah yang di-render ulang.
+function sameSlot(a: SlotState, b: SlotState): boolean {
+  return (
+    a.field === b.field &&
+    a.status === b.status &&
+    a.previewUrl === b.previewUrl &&
+    a.waiting === b.waiting &&
+    a.error === b.error &&
+    a.sentAt === b.sentAt &&
+    a.queueItemId === b.queueItemId
+  )
+}
+
+export const PhotoSlot = memo(
+  PhotoSlotView,
+  (prev, next) =>
+    prev.meta === next.meta &&
+    prev.onOpen === next.onOpen &&
+    prev.onRetry === next.onRetry &&
+    sameSlot(prev.state, next.state)
+)
+
+function PhotoSlotView({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
+  const { status, field, queueItemId } = state
+  // Hanya kotak yang sedang mengirim berlangganan progres (naik tiap 1%).
+  const progress = useUploadProgress(
+    status === "uploading" ? queueItemId : undefined
+  )
   const Icon = meta.icon
-  const label = `${meta.label}: ${statusText(state)}`
+  const label = `${meta.label}: ${statusText(state, progress)}`
+  const open = onOpen ? () => onOpen(field) : undefined
+  const retry = onRetry && queueItemId ? () => onRetry(queueItemId) : undefined
 
   if (status === "locked") {
     return (
@@ -81,7 +113,7 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
     return (
       <button
         type="button"
-        onClick={onOpen}
+        onClick={open}
         aria-label={label}
         className={cn(
           SLOT_BOX,
@@ -116,7 +148,7 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
 
       <button
         type="button"
-        onClick={onOpen}
+        onClick={open}
         aria-label={label}
         className="absolute inset-0 z-10 rounded-2xl focus-visible:ring-3 focus-visible:ring-primary/50 focus-visible:outline-none"
       />
@@ -126,10 +158,10 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
           <CheckIcon className="size-4" strokeWidth={3} aria-hidden />
         </span>
       )}
-      {status === "failed" && onRetry && (
+      {status === "failed" && retry && (
         <button
           type="button"
-          onClick={onRetry}
+          onClick={retry}
           className="absolute top-2 right-2 z-20 inline-flex h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-zinc-900 shadow-sm active:bg-zinc-100"
         >
           <RotateCwIcon className="size-4" aria-hidden />
@@ -146,7 +178,7 @@ export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
         <p className="truncate text-base font-semibold text-white">
           {meta.label}
         </p>
-        <PhotoSlotStatus state={state} />
+        <PhotoSlotStatus state={state} progress={progress} />
       </div>
     </div>
   )

@@ -1,23 +1,28 @@
 import { cn } from "cn"
+import { memo } from "react"
 
 import type { DriverNotification } from "@/shared/types/api"
 import { formatRelativeTime } from "@/shared/utils/datetime"
 
 import { notificationStyle } from "../constants"
 
-/** Satu baris notifikasi; diketuk → tandai dibaca + buka detail pengajuan. */
-export function NotificationItem({
+/**
+ * Satu baris notifikasi; diketuk → tandai dibaca + buka detail pengajuan.
+ * `memo`: tandai dibaca / refetch hanya me-render baris yang berubah (cache
+ * TanStack mempertahankan objek notifikasi yang sama). `onOpen` harus stabil.
+ */
+export const NotificationItem = memo(function NotificationItem({
   notification: n,
   onOpen,
 }: {
   notification: DriverNotification
-  onOpen: () => void
+  onOpen: (notification: DriverNotification) => void
 }) {
   const { icon: Icon, tone } = notificationStyle(n.type)
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={() => onOpen(n)}
       className={cn(
         "flex w-full items-start gap-4 px-4 py-4 text-left active:bg-zinc-100",
         !n.read && "bg-red-50/60"
@@ -55,4 +60,4 @@ export function NotificationItem({
       {!n.read && <span className="sr-only">(belum dibaca)</span>}
     </button>
   )
-}
+})

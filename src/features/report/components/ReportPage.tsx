@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -38,7 +38,6 @@ import {
   supportsInAppCamera,
   type PhotoPresence,
 } from "../utils"
-import { CameraCapture } from "./CameraCapture"
 import { EmptyVehicleCard } from "./EmptyVehicleCard"
 import { PhotoGrid } from "./PhotoGrid"
 import { PhotoSourceDrawer } from "./PhotoSourceDrawer"
@@ -46,6 +45,13 @@ import { PhotoViewer } from "./PhotoViewer"
 import { ReportSkeleton } from "./ReportSkeleton"
 import { ReportStatus } from "./ReportStatus"
 import { SaveBar } from "./SaveBar"
+
+// Kamera di dalam app (+ react-webcam) dimuat terpisah: baru dibutuhkan saat
+// driver memotret. Dimuat lebih awal begitu pilihan sumber foto dibuka.
+const loadCamera = () => import("./CameraCapture")
+const CameraCapture = lazy(() =>
+  loadCamera().then((m) => ({ default: m.CameraCapture }))
+)
 
 /** Laporan hari ini (SPEC C.2 langkah 3–4, C.5). */
 export function ReportPage() {
@@ -150,7 +156,6 @@ export function ReportPage() {
               ? "failed"
               : "queued",
         previewUrl: queueUrls[field] ?? null,
-        progress: queue.progress[item.id],
         error: item.lastError ?? undefined,
         waiting: !online
           ? "signal"
@@ -160,7 +165,7 @@ export function ReportPage() {
       }
     }
     return map
-  }, [queueByField, queueUrls, queue.progress, online])
+  }, [queueByField, queueUrls, online])
 
   const slots = useSlotStates({
     log,
@@ -188,7 +193,10 @@ export function ReportPage() {
   const activeSlot = slots.find((s) => s.field === activeField)
   const viewerSlot = slots.find((s) => s.field === viewerField)
 
+  // Referensinya stabil berkat React Compiler → PhotoSlot (memo) yang tidak
+  // berubah tidak di-render ulang.
   function openSource(field: PhotoField) {
+    if (supportsInAppCamera()) void loadCamera()
     setActiveField(field)
     setSourceOpen(true)
   }
@@ -267,20 +275,24 @@ export function ReportPage() {
     // Kelengkapan setelah Simpan: server + antrean + draf yang akan masuk.
     const after: PhotoPresence = { ...presence }
     for (const field of Object.keys(drafts) as PhotoField[]) after[field] = true
-    try {
-      await commitAll({ plate })
-      toast.success(
-        isOnline()
-          ? "Foto disimpan"
-          : "Foto disimpan di HP, dikirim saat ada sinyal"
+    // Rantai promise, bukan try/finally: React Compiler belum mendukung
+    // `finally` dan akan melewati (tidak memoisasi) seluruh komponen.
+    await commitAll({ plate })
+      .then(
+        () => {
+          toast.success(
+            isOnline()
+              ? "Foto disimpan"
+              : "Foto disimpan di HP, dikirim saat ada sinyal"
+          )
+          const warning = fuelPairWarning(after)
+          if (warning) toast.warning(warning)
+        },
+        () => {
+          toast.error("Foto gagal disimpan di HP. Coba lagi.")
+        }
       )
-      const warning = fuelPairWarning(after)
-      if (warning) toast.warning(warning)
-    } catch {
-      toast.error("Foto gagal disimpan di HP. Coba lagi.")
-    } finally {
-      setSaving(false)
-    }
+      .finally(() => setSaving(false))
   }
 
   if (!logQuery.data) {
@@ -338,9 +350,7 @@ export function ReportPage() {
         slots={slots}
         locked={slotsLocked}
         onOpen={openSource}
-        onRetry={(slot) => {
-          if (slot.queueItemId) void queue.retry(slot.queueItemId)
-        }}
+        onRetry={queue.retry}
       />
 
       {!slotsLocked && (
@@ -384,12 +394,16 @@ export function ReportPage() {
       />
 
       {cameraField && (
-        <CameraCapture
-          title={PHOTO_FIELD_META[cameraField].label}
-          onCapture={handleCameraCapture}
-          onClose={() => setCameraField(null)}
-          onFallback={handleCameraFallback}
-        />
+        <Suspense
+          fallback={<div className="fixed inset-0 z-60 bg-black" aria-hidden />}
+        >
+          <CameraCapture
+            title={PHOTO_FIELD_META[cameraField].label}
+            onCapture={handleCameraCapture}
+            onClose={() => setCameraField(null)}
+            onFallback={handleCameraFallback}
+          />
+        </Suspense>
       )}
 
       <PhotoViewer

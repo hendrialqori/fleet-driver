@@ -9,7 +9,14 @@ export function queuedText(waiting: SlotState["waiting"]): string {
 }
 
 /** Baris status di bawah label kotak foto. */
-export function PhotoSlotStatus({ state }: { state: SlotState }) {
+export function PhotoSlotStatus({
+  state,
+  progress,
+}: {
+  state: SlotState
+  /** 0–100 saat `uploading`. */
+  progress: number | undefined
+}) {
   switch (state.status) {
     case "draft":
       return <p className="text-sm text-amber-300">Belum disimpan</p>
@@ -18,7 +25,7 @@ export function PhotoSlotStatus({ state }: { state: SlotState }) {
         <p className="text-sm text-amber-300">{queuedText(state.waiting)}</p>
       )
     case "uploading": {
-      const pct = Math.round(state.progress ?? 0)
+      const pct = Math.round(progress ?? 0)
       return (
         <div className="pt-1.5" aria-label={`Mengirim ${pct}%`}>
           <div className="h-1.5 overflow-hidden rounded-full bg-white/20">

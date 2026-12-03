@@ -3,6 +3,7 @@ import { ClockIcon, Loader2Icon, RotateCwIcon, Trash2Icon } from "lucide-react"
 
 import { PHOTO_LABELS } from "@/shared/types/photo"
 
+import { useUploadProgress } from "../hooks/useUploadProgress"
 import type { QueueItem } from "../types"
 
 const sizeFormat = new Intl.NumberFormat("id-ID", {
@@ -19,7 +20,6 @@ export const formatSize = (bytes: number) =>
 interface UploadQueueItemRowProps {
   item: QueueItem
   thumbUrl: string | undefined
-  progress: number | undefined
   onRetry: () => void
   onRemove: () => void
 }
@@ -27,10 +27,12 @@ interface UploadQueueItemRowProps {
 export function UploadQueueItemRow({
   item,
   thumbUrl,
-  progress,
   onRetry,
   onRemove,
 }: UploadQueueItemRowProps) {
+  const progress = useUploadProgress(
+    item.status === "uploading" ? item.id : undefined
+  )
   const label = PHOTO_LABELS[item.field]
   const retryingAfterError =
     item.status === "pending" && item.attempts > 0 && item.lastError

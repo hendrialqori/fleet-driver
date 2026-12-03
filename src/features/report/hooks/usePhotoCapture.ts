@@ -64,14 +64,16 @@ export function usePhotoCapture(
             ? error.message
             : "Foto gagal diproses. Coba ambil ulang."
         )
-      } finally {
-        if (isLatest()) {
-          setProcessing((prev) => {
-            const next = new Set(prev)
-            next.delete(field)
-            return next
-          })
-        }
+      }
+      // Bukan `finally` (belum didukung React Compiler). Setiap `return` di
+      // atas hanya terjadi saat foto ini sudah bukan yang terbaru, jadi kotak
+      // tetap "Memproses…" milik foto yang lebih baru — sama seperti sebelumnya.
+      if (isLatest()) {
+        setProcessing((prev) => {
+          const next = new Set(prev)
+          next.delete(field)
+          return next
+        })
       }
     },
     [saveDraft]

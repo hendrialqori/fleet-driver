@@ -55,22 +55,16 @@ export function usePushSubscription() {
     if (!publicKey || busy) return
     const pending = enablePush(publicKey)
     setBusy(true)
-    try {
-      setStatus(await pending)
-    } finally {
-      setBusy(false)
-    }
+    // Rantai promise, bukan try/finally (belum didukung React Compiler).
+    await pending.then((next) => setStatus(next)).finally(() => setBusy(false))
   }
 
   async function disable(): Promise<void> {
     if (busy) return
     setBusy(true)
-    try {
-      await disablePush()
-      setStatus("off")
-    } finally {
-      setBusy(false)
-    }
+    await disablePush()
+      .then(() => setStatus("off"))
+      .finally(() => setBusy(false))
   }
 
   return {

@@ -75,7 +75,6 @@ export function UploadQueueDrawer({
                     key={item.id}
                     item={item}
                     thumbUrl={thumbs[item.id]}
-                    progress={queue.progress[item.id]}
                     onRetry={() => void queue.retry(item.id)}
                     onRemove={() => void queue.remove(item.id)}
                   />

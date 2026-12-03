@@ -62,21 +62,24 @@ export function NotificationSettingsCard() {
   async function handleTest() {
     if (testing) return
     setTesting(true)
-    try {
-      const { sent, failed } = await sendTestPush()
-      const failedText = failed > 0 ? `, ${failed} gagal` : ""
-      if (sent > 0) {
-        toast.success(
-          `Notifikasi uji dikirim ke ${sent} perangkat${failedText}`
-        )
-      } else {
-        toast.error(`Notifikasi uji tidak terkirim (${failed} gagal)`)
-      }
-    } catch (error) {
-      toast.error(errorMessage(error, "Notifikasi uji gagal dikirim."))
-    } finally {
-      setTesting(false)
-    }
+    // Rantai promise, bukan try/finally (belum didukung React Compiler).
+    await sendTestPush()
+      .then(
+        ({ sent, failed }) => {
+          const failedText = failed > 0 ? `, ${failed} gagal` : ""
+          if (sent > 0) {
+            toast.success(
+              `Notifikasi uji dikirim ke ${sent} perangkat${failedText}`
+            )
+          } else {
+            toast.error(`Notifikasi uji tidak terkirim (${failed} gagal)`)
+          }
+        },
+        (error: unknown) => {
+          toast.error(errorMessage(error, "Notifikasi uji gagal dikirim."))
+        }
+      )
+      .finally(() => setTesting(false))
   }
 
   return (

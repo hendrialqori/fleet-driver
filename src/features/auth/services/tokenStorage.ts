@@ -18,6 +18,11 @@ const listeners = new Set<Listener>()
 
 let cachedRaw: string | null | undefined
 let cachedAuth: StoredAuth | null = null
+// `getStoredAuth` dipanggil sangat sering (setiap render hook yang memakai
+// `useAuth`, setiap request HTTP). Selama ada pelanggan, perubahan dari luar
+// selalu lewat `emit` (simpan/hapus di tab ini, event `storage`, `recheck`),
+// jadi localStorage cukup dibaca ulang setelah ditandai `stale`.
+let stale = true
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
 function isDriver(value: unknown): value is Driver {
@@ -67,12 +72,16 @@ function scheduleExpiry(auth: StoredAuth | null) {
 }
 
 function emit() {
+  stale = true
   for (const listener of listeners) listener()
   scheduleExpiry(getStoredAuth())
 }
 
 /** Data tersimpan apa adanya (bisa sudah kedaluwarsa). Referensi stabil. */
 export function getStoredAuth(): StoredAuth | null {
+  // Tanpa pelanggan, tidak ada yang memberi tahu perubahan: selalu baca.
+  if (!stale && listeners.size > 0) return cachedAuth
+  stale = false
   const raw = readRaw()
   if (raw !== cachedRaw) {
     cachedRaw = raw
@@ -152,6 +161,8 @@ function handleVisibility() {
 
 export function subscribeAuth(listener: Listener): () => void {
   if (listeners.size === 0) {
+    // Perubahan selama belum ada pelanggan tidak terpantau: baca ulang.
+    stale = true
     window.addEventListener("storage", handleStorage)
     for (const e of RECHECK_EVENTS) window.addEventListener(e, recheck)
     document.addEventListener("visibilitychange", handleVisibility)

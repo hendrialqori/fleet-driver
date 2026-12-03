@@ -1,4 +1,2 @@
-export { ServiceCreatePage } from "./components/ServiceCreatePage"
-export { ServiceDetailPage } from "./components/ServiceDetailPage"
-export { ServiceEditPage } from "./components/ServiceEditPage"
-export { ServicePage } from "./components/ServicePage"
+/** Halaman Service dimuat terpisah (code splitting), satu chunk untuk semua. */
+export const loadServicePages = () => import("./servicePages")

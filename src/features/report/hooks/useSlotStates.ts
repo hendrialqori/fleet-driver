@@ -10,7 +10,6 @@ export interface QueueSlotInfo {
   id: string
   status: "queued" | "uploading" | "failed"
   previewUrl: string | null
-  progress?: number
   error?: string
   waiting?: QueueWaiting
 }
@@ -53,7 +52,6 @@ export function useSlotStates({
             field,
             status: item.status,
             previewUrl: item.previewUrl,
-            progress: item.progress,
             error: item.error,
             waiting: item.waiting,
             queueItemId: item.id,

@@ -27,8 +27,11 @@ export function NotificationPage() {
   )
   const groups = useMemo(() => groupNotifications(items), [items])
 
+  // Referensinya stabil berkat React Compiler (selama `mutate` & `navigate`
+  // tetap) → NotificationItem (memo) tidak di-render ulang semuanya.
+  const markReadMutate = markRead.mutate
   function open(n: DriverNotification) {
-    if (!n.read) markRead.mutate(n.id)
+    if (!n.read) markReadMutate(n.id)
     if (n.service_request_id !== null) {
       void navigate(notificationTargetPath(n.service_request_id))
     }
@@ -105,10 +108,7 @@ export function NotificationPage() {
               <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
                 {group.items.map((n) => (
                   <li key={n.id}>
-                    <NotificationItem
-                      notification={n}
-                      onOpen={() => open(n)}
-                    />
+                    <NotificationItem notification={n} onOpen={open} />
                   </li>
                 ))}
               </ul>

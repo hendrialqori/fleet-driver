@@ -1,4 +1,5 @@
 import { ChevronRightIcon } from "lucide-react"
+import { memo } from "react"
 import { Link } from "react-router"
 
 import type { ServiceRequest } from "@/shared/types/api"
@@ -8,8 +9,12 @@ import { ServiceCardFooter } from "./ServiceCardFooter"
 import { ServiceStatusPill } from "./ServiceStatusPill"
 import { ServiceTypeChips } from "./ServiceTypeChips"
 
-/** Kartu di daftar pengajuan; seluruh kartu membuka detail. */
-export function ServiceRequestCard({
+/**
+ * Kartu di daftar pengajuan; seluruh kartu membuka detail. `memo`: refetch
+ * daftar (cache TanStack mempertahankan objek yang tidak berubah) hanya
+ * me-render kartu yang berubah.
+ */
+export const ServiceRequestCard = memo(function ServiceRequestCard({
   request,
   showDriver = false,
 }: {
@@ -54,4 +59,4 @@ export function ServiceRequestCard({
       </div>
     </Link>
   )
-}
+})

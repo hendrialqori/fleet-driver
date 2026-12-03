@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
-import react from "@vitejs/plugin-react"
+import react, { reactCompilerPreset } from "@vitejs/plugin-react"
+import type { LoggerEvent } from "babel-plugin-react-compiler"
 import { defineConfig, loadEnv } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 
@@ -26,6 +28,19 @@ const LOCAL_PROXY = {
   "/storage": { target: "http://localhost:8000", changeOrigin: true },
 }
 
+/** Peringatan build bila React Compiler melewati sebuah komponen/hook. */
+function warnReactCompilerSkip(filename: string | null, event: LoggerEvent) {
+  if (event.kind !== "CompileError" && event.kind !== "PipelineError") return
+  const file = (filename?.split(/[\\/]src[\\/]/)[1] ?? filename)?.replace(
+    /\\/g,
+    "/"
+  )
+  const line = event.fnLoc?.start.line ?? "?"
+  const reason =
+    event.kind === "CompileError" ? event.detail.reason : event.data
+  console.warn(`[react-compiler] dilewati: src/${file}:${line} — ${reason}`)
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // VITE_USE_NGROK=true: tes di HP lewat ngrok (izinkan host ngrok, manifest
@@ -40,6 +55,19 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      // React Compiler: memoisasi komponen/hook otomatis saat build, jadi
+      // `useMemo`/`useCallback` manual umumnya tidak diperlukan. Komponen
+      // yang tidak bisa di-compile DILEWATI diam-diam (tetap jalan, tanpa
+      // memoisasi) — mis. melanggar Rules of React (dijaga ESLint) atau
+      // memakai sintaks yang belum didukung seperti `try { } finally { }`.
+      // Logger di bawah menampilkan peringatan agar tidak terlewat.
+      babel({
+        presets: [
+          reactCompilerPreset({
+            logger: { logEvent: warnReactCompilerSkip },
+          }),
+        ],
+      }),
       tailwindcss(),
       VitePWA({
         // SPEC C.8: driver yang memutuskan kapan memuat versi baru.
@@ -105,6 +133,28 @@ export default defineConfig(({ mode }) => {
         devOptions: { enabled: false },
       }),
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          // Library dipisah dari kode app: saat versi baru dirilis, HP driver
+          // hanya mengunduh ulang chunk app (vendor tetap di precache SW).
+          // Library yang hanya dipakai halaman lazy (mis. react-webcam) tidak
+          // dimasukkan agar tetap ikut chunk halamannya.
+          codeSplitting: {
+            groups: [
+              {
+                name: "react",
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+              },
+              {
+                name: "vendor",
+                test: /[\\/]node_modules[\\/](@base-ui|@tanstack|axios|sonner|cn|idb-keyval|lucide-react|use-sync-external-store|class-variance-authority|tabbable|@floating-ui)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+    },
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
     },

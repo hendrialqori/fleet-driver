@@ -13,13 +13,27 @@ import { VehicleThumb } from "./VehicleThumb"
 /** Abaikan spasi & huruf besar/kecil: "kb8082" cocok dengan "KB 8082 CG". */
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, "")
 
-export function matchVehicle(vehicle: Vehicle, query: string): boolean {
+interface SearchEntry {
+  vehicle: Vehicle
+  plate: string
+  brand: string
+}
+
+/** Teks pencarian dinormalisasi sekali per daftar, bukan setiap ketikan. */
+function buildSearchIndex(vehicles: readonly Vehicle[]): SearchEntry[] {
+  return vehicles.map((vehicle) => ({
+    vehicle,
+    plate: normalize(vehicle.plate_number),
+    brand: normalize(vehicle.brand_model),
+  }))
+}
+
+function searchVehicles(index: SearchEntry[], query: string): Vehicle[] {
   const q = normalize(query)
-  if (!q) return true
-  return (
-    normalize(vehicle.plate_number).includes(q) ||
-    normalize(vehicle.brand_model).includes(q)
-  )
+  if (!q) return index.map((e) => e.vehicle)
+  return index
+    .filter((e) => e.plate.includes(q) || e.brand.includes(q))
+    .map((e) => e.vehicle)
 }
 
 export function VehiclePickerBody({
@@ -36,10 +50,8 @@ export function VehiclePickerBody({
   const radioName = useId()
 
   const vehicles = vehiclesQuery.data
-  const results = useMemo(
-    () => (vehicles ?? []).filter((v) => matchVehicle(v, query)),
-    [vehicles, query]
-  )
+  const index = useMemo(() => buildSearchIndex(vehicles ?? []), [vehicles])
+  const results = useMemo(() => searchVehicles(index, query), [index, query])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

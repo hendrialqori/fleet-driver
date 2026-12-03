@@ -38,6 +38,7 @@ Slash command project (`.claude/commands/`):
 ## Stack
 
 Vite + React + TypeScript (strict) · shadcn/ui (preset `b5AxXB7xfE`) + Tailwind · `react-router` · `axios` · `@tanstack/react-query` · `idb-keyval` · `vite-plugin-pwa` · `react-webcam` (kamera di dalam app).
+React Compiler (`babel-plugin-react-compiler` lewat `@rolldown/plugin-babel`, `vite.config.ts`): memoisasi otomatis — jangan tambah `useMemo`/`useCallback` manual; `memo` hanya untuk item di dalam `.map()` (compiler tidak memoisasi per item).
 Jangan menambah dependensi lain (termasuk state manager) tanpa bertanya dulu.
 
 ## Struktur
@@ -93,3 +94,5 @@ src/
 - Rate limit login dikembalikan sebagai **422**, bukan 429.
 - `GET /vehicles` mengembalikan array langsung, bukan `{ data }`.
 - Jangan logout karena error jaringan saat start (offline harus tetap bisa masuk dengan cache).
+- React Compiler belum mendukung `try { } finally { }` / `try` tanpa `catch` di komponen & hook: seluruh komponen dilewati (tanpa memoisasi). Pakai `promise.then(...).finally(...)`. Build menampilkan `[react-compiler] dilewati: …` bila ada yang terlewat — harus 0.
+- Code splitting: halaman lazy dimuat lewat loader `load*` di `index.ts` fitur. Jangan re-export komponen halaman secara statis dari `index.ts` (ikut chunk utama). Progres upload: `useUploadProgress(id)`, jangan dimasukkan ke `useUploadQueue` (memicu render seluruh halaman tiap 1%).
