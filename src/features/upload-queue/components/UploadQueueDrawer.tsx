@@ -1,5 +1,4 @@
 import { UploadCloudIcon, XIcon } from "lucide-react"
-import { useMemo } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -27,11 +26,9 @@ export function UploadQueueDrawer({
 }: UploadQueueDrawerProps) {
   const queue = useUploadQueue()
 
-  const blobs = useMemo(() => {
-    const map: Record<string, Blob> = {}
-    if (open) for (const item of queue.items) map[item.id] = item.blob
-    return map
-  }, [open, queue.items])
+  // Thumbnail hanya dibuat saat drawer terbuka.
+  const blobs: Record<string, Blob> = {}
+  if (open) for (const item of queue.items) blobs[item.id] = item.blob
   const thumbs = useObjectUrls(blobs)
 
   const canRetry = queue.items.some(
@@ -40,17 +37,11 @@ export function UploadQueueDrawer({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="data-[swipe-direction=down]:rounded-t-[28px]">
+      <DrawerContent>
         <div className="flex min-h-0 flex-1 flex-col px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div
-            className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-zinc-300"
-            aria-hidden
-          />
           <div className="flex items-start justify-between gap-3 pt-5">
             <div className="min-w-0 flex-1">
-              <DrawerTitle className="font-sans text-xl font-bold text-zinc-900">
-                Antrian unggah
-              </DrawerTitle>
+              <DrawerTitle>Antrian unggah</DrawerTitle>
               <DrawerDescription className="text-base text-pretty text-zinc-600">
                 Foto aman di HP. Jangan hapus data browser.
               </DrawerDescription>

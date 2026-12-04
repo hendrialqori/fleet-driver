@@ -1,5 +1,4 @@
 import { BellIcon, CheckCheckIcon, Loader2Icon } from "lucide-react"
-import { useMemo } from "react"
 import { useNavigate } from "react-router"
 
 import { PageHeader } from "@/components/PageHeader"
@@ -21,11 +20,8 @@ export function NotificationPage() {
   const query = useNotifications()
   const unreadCount = useUnreadNotificationCount()
   const { markRead, markAllRead } = useNotificationActions()
-  const items = useMemo(
-    () => query.data?.pages.flatMap((p) => p.data) ?? [],
-    [query.data]
-  )
-  const groups = useMemo(() => groupNotifications(items), [items])
+  const items = query.data?.pages.flatMap((p) => p.data) ?? []
+  const groups = groupNotifications(items)
 
   // Referensinya stabil berkat React Compiler (selama `mutate` & `navigate`
   // tetap) → NotificationItem (memo) tidak di-render ulang semuanya.

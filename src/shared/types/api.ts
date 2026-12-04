@@ -69,11 +69,6 @@ export interface TodayLogResponse {
   log: TodayLog | null // POST selalu mengembalikan log (tidak null)
 }
 
-export interface ValidationErrorBody {
-  message: string
-  errors: Record<string, string[]>
-}
-
 // ---------------------------------------------------------------------------
 // Service (pengajuan service kendaraan)
 

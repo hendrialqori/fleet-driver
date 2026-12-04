@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { CheckIcon, MapPinIcon, SearchIcon, XIcon } from "lucide-react"
-import { useId, useMemo, useState } from "react"
+import { useId, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { DrawerClose, DrawerTitle } from "@/components/ui/drawer"
@@ -50,19 +50,13 @@ export function VehiclePickerBody({
   const radioName = useId()
 
   const vehicles = vehiclesQuery.data
-  const index = useMemo(() => buildSearchIndex(vehicles ?? []), [vehicles])
-  const results = useMemo(() => searchVehicles(index, query), [index, query])
+  const index = buildSearchIndex(vehicles ?? [])
+  const results = searchVehicles(index, query)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div
-        className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-zinc-300"
-        aria-hidden
-      />
       <div className="flex items-center justify-between px-5 pt-4">
-        <DrawerTitle className="font-sans text-xl font-bold text-zinc-900">
-          Pilih kendaraan
-        </DrawerTitle>
+        <DrawerTitle>Pilih kendaraan</DrawerTitle>
         <DrawerClose
           aria-label="Tutup"
           className="-mr-2 flex size-11 items-center justify-center rounded-full text-zinc-700 active:bg-zinc-100"

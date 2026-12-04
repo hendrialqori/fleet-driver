@@ -161,16 +161,6 @@ export function timeInputWIB(value: DateInput): string {
   return `${pad(p.hour)}:${pad(p.minute)}`
 }
 
-const weekdayShortFormat = new Intl.DateTimeFormat("id-ID", {
-  timeZone: TIME_ZONE,
-  weekday: "short",
-})
-
-/** "Sen" */
-export function formatWeekdayShort(value: DateInput): string {
-  return tidyMonth(weekdayShortFormat.format(toDate(value)))
-}
-
 /** `YYYY-MM-DD` WIB untuk N hari sebelum hari ini (1 = kemarin). */
 export function dayKeyDaysAgoWIB(days: number): string {
   return dayKeyWIB(Date.now() - days * 86_400_000)

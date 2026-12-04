@@ -67,13 +67,7 @@ export function RejectServiceForm({
       noValidate
       className="flex flex-col px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]"
     >
-      <div
-        className="mx-auto mt-3 h-1 w-10 rounded-full bg-zinc-300"
-        aria-hidden
-      />
-      <DrawerTitle className="pt-5 font-sans text-xl font-bold text-zinc-900">
-        Tolak pengajuan
-      </DrawerTitle>
+      <DrawerTitle className="pt-5">Tolak pengajuan</DrawerTitle>
       <DrawerDescription className="sr-only">
         Pengajuan service {request.plate_number}
         {request.driver ? ` dari ${request.driver.fullname}` : ""} akan ditolak

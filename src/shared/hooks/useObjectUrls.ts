@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react"
+import { useEffect } from "react"
 
 // Registry object URL per Blob dengan reference counting. URL dibuat sekali per
 // Blob (boleh dipakai beberapa komponen sekaligus) dan di-`revokeObjectURL`
@@ -40,14 +40,11 @@ function release(blob: Blob) {
 export function useObjectUrls<K extends string>(
   blobs: Partial<Record<K, Blob>>
 ): Partial<Record<K, string>> {
-  const result = useMemo(() => {
-    const map: Partial<Record<K, string>> = {}
-    for (const key of Object.keys(blobs) as K[]) {
-      const blob = blobs[key]
-      if (blob) map[key] = urlFor(blob)
-    }
-    return map
-  }, [blobs])
+  const result: Partial<Record<K, string>> = {}
+  for (const key of Object.keys(blobs) as K[]) {
+    const blob = blobs[key]
+    if (blob) result[key] = urlFor(blob)
+  }
 
   useEffect(() => {
     const list = Object.values(blobs).filter(

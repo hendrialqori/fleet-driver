@@ -24,7 +24,7 @@ export function RejectServiceDrawer({
         if (!reject.isPending) onOpenChange(next)
       }}
     >
-      <DrawerContent className="data-[swipe-direction=down]:rounded-t-[28px]">
+      <DrawerContent>
         {/* key: alasan dikosongkan tiap kali sheet dibuka. */}
         <RejectServiceForm
           key={String(open)}

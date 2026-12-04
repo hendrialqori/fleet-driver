@@ -1,6 +1,5 @@
 import { cn } from "cn"
 import { CheckIcon, Loader2Icon, PlusIcon, RotateCwIcon } from "lucide-react"
-import { memo } from "react"
 
 import { useUploadProgress } from "@/features/upload-queue"
 import type { PhotoField } from "@/shared/types/api"
@@ -43,30 +42,7 @@ function statusText(state: SlotState, progress: number | undefined): string {
 
 const SLOT_BOX = "relative h-[158px] overflow-hidden rounded-2xl"
 
-// `state` dibuat ulang setiap status kotak mana pun berubah; bandingkan isinya
-// agar hanya kotak yang benar-benar berubah yang di-render ulang.
-function sameSlot(a: SlotState, b: SlotState): boolean {
-  return (
-    a.field === b.field &&
-    a.status === b.status &&
-    a.previewUrl === b.previewUrl &&
-    a.waiting === b.waiting &&
-    a.error === b.error &&
-    a.sentAt === b.sentAt &&
-    a.queueItemId === b.queueItemId
-  )
-}
-
-export const PhotoSlot = memo(
-  PhotoSlotView,
-  (prev, next) =>
-    prev.meta === next.meta &&
-    prev.onOpen === next.onOpen &&
-    prev.onRetry === next.onRetry &&
-    sameSlot(prev.state, next.state)
-)
-
-function PhotoSlotView({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
+export function PhotoSlot({ meta, state, onOpen, onRetry }: PhotoSlotProps) {
   const { status, field, queueItemId } = state
   // Hanya kotak yang sedang mengirim berlangganan progres (naik tiap 1%).
   const progress = useUploadProgress(

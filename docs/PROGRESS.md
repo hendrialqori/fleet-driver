@@ -44,7 +44,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 5: tambahan field item `lastAttemptAt` (untuk "Terakhir dicoba HH.mm") dan `shrunk` (413 sekali).
 - Fase 5: `plate_number` diputuskan saat kirim: hanya bila cache `today-log` masih `null`; bila cache belum ada, `GET /activity-logs/today` dulu (`fetchTodayLog` dipindah ke `shared/lib/todayLogApi.ts` agar dipakai report + antrean).
 - Fase 5: event `offline` membatalkan upload yang sedang berjalan (AbortController) → item langsung `pending`, tidak menunggu timeout 60 dtk.
-- Fase 5: auth store memeriksa ulang localStorage saat `focus`/`visibilitychange`/`online`/`pageshow` (token yang dihapus manual di tab yang sama tidak memicu event `storage`).
+- Fase 5: auth store memeriksa ulang localStorage saat `focus`/`visibilitychange`/`online`/`pageshow` (token yang dihapus manual di tab yang sama tidak memicu event `storage`). **Dibuang (penyederhanaan, 2026-12-04):** token dibaca sekali saat start lalu disimpan di memori; hanya event `storage` (tab lain) yang dipantau. Token kedaluwarsa ditangani `isAuthValid` saat render + 401 dari server.
 - Fase 5: item network/5xx yang sudah dicoba tampil di drawer sebagai "Gagal N× · <alasan>" + Ulangi (sesuai desain 06), statusnya tetap `pending`. Banner: kuning bila ada item menunggu; merah "N foto gagal dikirim" bila hanya ada gagal/kedaluwarsa.
 - Fase 5: sebelum log ada, kendaraan di kartu diambil dari item antrean hari ini (sudah terkunci) lalu pilihan driver. Progres N dari 4 = server + item antrean hari ini (tidak termasuk kedaluwarsa).
 - Fase 5: `crypto.randomUUID` hanya di secure context → `shared/utils/id.ts` punya cadangan `getRandomValues` (tes via IP LAN http).

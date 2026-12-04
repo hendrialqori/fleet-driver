@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 
 import { useAuth } from "@/features/auth"
 import { todayKeyWIB } from "@/shared/utils/datetime"
@@ -61,14 +61,11 @@ export function useSelectedVehicle() {
     () => null
   )
 
-  const setPlate = useCallback(
-    (next: string | null) => {
-      if (next) localStorage.setItem(key, next)
-      else localStorage.removeItem(key)
-      emit()
-    },
-    [key]
-  )
+  function setPlate(next: string | null) {
+    if (next) localStorage.setItem(key, next)
+    else localStorage.removeItem(key)
+    emit()
+  }
 
   return { plate, setPlate }
 }

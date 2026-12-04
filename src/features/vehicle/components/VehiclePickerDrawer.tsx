@@ -25,7 +25,7 @@ export function VehiclePickerDrawer({
 }: VehiclePickerDrawerProps) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="data-[swipe-axis=y]:[--drawer-content-height:calc(100dvh-3rem)] data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-3rem)] data-[swipe-direction=down]:rounded-t-[28px]">
+      <DrawerContent className="data-[swipe-axis=y]:[--drawer-content-height:calc(100dvh-3rem)] data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-3rem)]">
         <VehiclePickerBody
           selectedPlate={selectedPlate}
           onConfirm={(plate) => {

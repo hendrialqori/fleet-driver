@@ -8,7 +8,6 @@ interface PhotoGridProps {
   slots: SlotState[]
   /** Semua kotak terkunci karena kendaraan belum dipilih. */
   locked: boolean
-  /** Sebaiknya referensi stabil (useCallback) agar kotak yang tak berubah tidak di-render ulang. */
   onOpen?: (field: PhotoField) => void
   onRetry?: (queueItemId: string) => void
 }

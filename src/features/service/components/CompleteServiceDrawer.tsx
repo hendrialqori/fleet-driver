@@ -15,7 +15,7 @@ export function CompleteServiceDrawer({
 }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="data-[swipe-direction=down]:rounded-t-[28px]">
+      <DrawerContent>
         {/* key: tanggal/jam awal = saat drawer dibuka. */}
         <CompleteServiceForm
           key={String(open)}

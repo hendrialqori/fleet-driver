@@ -35,15 +35,9 @@ export function ConfirmDrawer({
         if (!pending) onOpenChange(next)
       }}
     >
-      <DrawerContent className="data-[swipe-direction=down]:rounded-t-[28px]">
+      <DrawerContent>
         <div className="flex flex-col px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div
-            className="mx-auto mt-3 h-1 w-10 rounded-full bg-zinc-300"
-            aria-hidden
-          />
-          <DrawerTitle className="pt-5 font-sans text-xl font-bold text-zinc-900">
-            {title}
-          </DrawerTitle>
+          <DrawerTitle className="pt-5">{title}</DrawerTitle>
           <DrawerDescription className="pt-1 text-base text-pretty text-zinc-700">
             {description}
           </DrawerDescription>
