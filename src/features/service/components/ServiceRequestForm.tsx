@@ -1,5 +1,5 @@
 import { Loader2Icon, SendIcon } from "lucide-react"
-import { useState, type FormEvent } from "react"
+import { useState, type FormEvent, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 
@@ -22,6 +22,12 @@ interface ServiceRequestFormProps {
   /** Keterangan di bawah tombol kirim. */
   caption?: string
   pending: boolean
+  /** Label tombol saat mengirim, mis. "Mengirim… 45%". */
+  pendingLabel?: string
+  /** Kartu "Foto dokumentasi" (grid foto), di antara Keluhan dan Jenis service. */
+  photos?: ReactNode
+  /** Keterangan di bawah judul kartu foto. */
+  photosHint?: string
   /** Pesan 422 dari server per field. */
   serverErrors: FieldErrors | null
   onSubmit: (values: ServiceFormValues) => void
@@ -42,6 +48,9 @@ export function ServiceRequestForm({
   submitLabel,
   caption,
   pending,
+  pendingLabel,
+  photos,
+  photosHint = "Foto kerusakan atau kondisi kendaraan",
   serverErrors,
   onSubmit,
 }: ServiceRequestFormProps) {
@@ -210,6 +219,17 @@ export function ServiceRequestForm({
         <FieldMessage id="service-complaint-error" message={errors.complaint} />
       </section>
 
+      {photos && (
+        <section className={CARD_CLASS}>
+          <h2 className="text-lg font-bold text-zinc-900">
+            Foto dokumentasi{" "}
+            <span className="font-normal text-zinc-500">(opsional)</span>
+          </h2>
+          <p className="pb-3 text-sm text-zinc-600">{photosHint}</p>
+          {photos}
+        </section>
+      )}
+
       <section className={CARD_CLASS}>
         <h2 className="text-lg font-bold text-zinc-900">
           Jenis service yang diajukan{" "}
@@ -225,7 +245,7 @@ export function ServiceRequestForm({
         />
       </section>
 
-      <ServiceActionBar caption={caption}>
+      <ServiceActionBar inline caption={caption}>
         <Button
           type="submit"
           disabled={pending}
@@ -236,7 +256,7 @@ export function ServiceRequestForm({
           ) : (
             <SendIcon className="size-5" aria-hidden />
           )}
-          {submitLabel}
+          {pending && pendingLabel ? pendingLabel : submitLabel}
         </Button>
       </ServiceActionBar>
     </form>

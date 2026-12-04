@@ -3,16 +3,14 @@ import { Loader2Icon, WrenchIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 import { useServiceRequests } from "../hooks/useServiceRequests"
-import type { ServiceListScope } from "../types"
 import { errorMessage } from "../utils"
 import { ServiceRequestCard } from "./ServiceRequestCard"
 import { ServiceRequestCardSkeleton } from "./ServiceRequestCardSkeleton"
 
-/** Satu daftar pengajuan (scope) dengan "Muat lagi". */
-export function ServiceRequestList({ scope }: { scope: ServiceListScope }) {
-  const query = useServiceRequests(scope)
+/** Pengajuan milik sendiri dengan "Muat lagi". */
+export function ServiceRequestList() {
+  const query = useServiceRequests("mine")
   const requests = query.data?.pages.flatMap((p) => p.data) ?? []
-  const title = scope === "approval" ? "Menunggu approve" : "Pengajuan saya"
 
   return (
     <section
@@ -23,7 +21,7 @@ export function ServiceRequestList({ scope }: { scope: ServiceListScope }) {
         id="service-list-title"
         className="px-1 pb-3 text-sm font-semibold tracking-wider text-zinc-600 uppercase"
       >
-        {title}
+        Pengajuan saya
       </h2>
 
       {query.isPending ? (
@@ -34,7 +32,7 @@ export function ServiceRequestList({ scope }: { scope: ServiceListScope }) {
         >
           {[0, 1, 2].map((i) => (
             <li key={i}>
-              <ServiceRequestCardSkeleton showDriver={scope === "approval"} />
+              <ServiceRequestCardSkeleton />
             </li>
           ))}
         </ul>
@@ -57,19 +55,14 @@ export function ServiceRequestList({ scope }: { scope: ServiceListScope }) {
             <WrenchIcon className="size-7" aria-hidden />
           </span>
           <p className="text-base text-zinc-700">
-            {scope === "approval"
-              ? "Tidak ada pengajuan yang menunggu approve."
-              : "Belum ada pengajuan service."}
+            Belum ada pengajuan service.
           </p>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
           {requests.map((request) => (
             <li key={request.id}>
-              <ServiceRequestCard
-                request={request}
-                showDriver={scope === "approval"}
-              />
+              <ServiceRequestCard request={request} />
             </li>
           ))}
         </ul>

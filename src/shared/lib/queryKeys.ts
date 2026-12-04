@@ -8,8 +8,10 @@ export const queryKeys = {
   /** Semua daftar pengajuan service milik/terlihat oleh driver ini. */
   serviceRequestLists: (driverId: number) =>
     ["service-requests", driverId] as const,
-  serviceRequests: (driverId: number, scope: "mine" | "approval") =>
-    ["service-requests", driverId, scope] as const,
+  serviceRequests: (
+    driverId: number,
+    scope: "mine" | "approval" | "approval-history"
+  ) => ["service-requests", driverId, scope] as const,
   serviceRequest: (driverId: number, id: number) =>
     ["service-request", driverId, id] as const,
   serviceTypes: ["service-types"] as const,

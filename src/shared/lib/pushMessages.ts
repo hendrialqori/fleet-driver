@@ -10,7 +10,10 @@ export const NAVIGATE_MESSAGE = "navigate"
 export interface PushPayload {
   title: string
   body: string
-  /** `service_request_submitted`, `service_request_approved`, `test`, … */
+  /**
+   * `service_request_submitted`, `service_request_approved`,
+   * `service_request_rejected`, `test`, …
+   */
   type: string
   service_request_id: number | null
   tag?: string
@@ -25,8 +28,7 @@ export function parsePushPayload(value: unknown): PushPayload {
   const v = isRecord(value) ? value : {}
   const id = v.service_request_id
   return {
-    title:
-      typeof v.title === "string" && v.title ? v.title : "Notifikasi baru",
+    title: typeof v.title === "string" && v.title ? v.title : "Notifikasi baru",
     body: typeof v.body === "string" ? v.body : "",
     type: typeof v.type === "string" ? v.type : "unknown",
     service_request_id:
@@ -36,7 +38,9 @@ export function parsePushPayload(value: unknown): PushPayload {
 }
 
 /** Detail pengajuan service, atau halaman Notifikasi bila tanpa id. */
-export function notificationTargetPath(serviceRequestId: number | null): string {
+export function notificationTargetPath(
+  serviceRequestId: number | null
+): string {
   return serviceRequestId === null
     ? "/notifikasi"
     : `/service/${serviceRequestId}`

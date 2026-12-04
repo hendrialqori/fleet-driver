@@ -86,3 +86,17 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - [x] `tsc -b`, lint, build lolos.
 - [ ] Tes manual di HP (butuh HTTPS + backend dengan VAPID): supervisor menerima push saat driver lain mengajukan; driver menerima push saat di-approve; ketuk push → detail pengajuan yang benar (app tertutup dan terbuka); logout → langganan terhapus di server; iPhone: hanya setelah Tambahkan ke Layar Utama (iOS 16.4+).
 - Catatan: belum ada ikon `badge` monokrom untuk status bar Android (sementara Android memakai ikon bawaan). Tambahkan `public/icons/badge-96x96.png` (putih transparan) lalu isi `badge` di `handlePush` (`src/sw.ts`).
+
+## Foto pengajuan, Approval supervisor, penolakan (2026-12-04, branch `feat/service-notifikasi`)
+
+- [x] Tipe: status `rejected`, field penolakan, `photo_counts`/`photos`, `driver.position` di pengajuan, `pending_approval_count` di `GET /me`.
+- [x] Form Ajukan: kartu "Foto dokumentasi" (maks 4, kamera di dalam app / galeri multi-pilih, diperkecil 1600 px JPEG 0.8), dikirim dalam `POST /service-requests` multipart + progres. Ubah (pending): foto langsung lewat `/photos`. Jenis service yang tidak ada di `/service-types` tidak dikirim ulang.
+- [x] Detail: kartu status 4 status (+ "Menunggu persetujuan admin", kotak alasan penolakan), grid foto + viewer geser, kartu "Bukti service" n/4 (upload per foto berurutan, progres, "Ulangi", 413 → kompres ulang sekali), tombol sesuai `serviceAbilities()` (Tolak + Approve, Hapus pengajuan saat ditolak, selesaikan nonaktif sampai ada foto bukti).
+- [x] Bottom sheet Tolak (alasan wajib, n/300, 422 `reason`).
+- [x] Halaman `/approval` (tab Perlu approve + badge, Riwayat per bulan, infinite scroll), menu bottom nav ke-5 untuk supervisor. Menu Service hanya pengajuan sendiri.
+- [x] `GET /me` dimuat ulang saat kembali `visible`, setelah login, push `service_request_submitted`, approve/tolak (badge dikurangi di cache dulu).
+- [x] Notifikasi `service_request_rejected` (ikon silang merah).
+- [x] `CameraCapture`, `PhotoSourceOption` → `src/components/`; `usePhotoPicker` → `shared/hooks/` (galeri bisa multi-pilih); `supportsInAppCamera` → `shared/utils/camera.ts`. Perilaku Laporan tidak berubah.
+- [x] `tsc -b`, lint, build lolos; React Compiler 0 komponen dilewati.
+- [ ] Tes manual di HP (PWA standalone + backend asli): ajukan dengan 0/1/4 foto lewat kamera & galeri; foto ke-5 ditolak; ubah pending (tambah/hapus foto); supervisor approve & tolak (badge berkurang, push ke pengaju); 403 saat sudah diputuskan orang lain; pengajuan supervisor driver tidak muncul di Approval & tanpa tombol; bukti service + "Ulangi" saat sinyal putus (mode pesawat); selesaikan tanpa foto bukti (tombol nonaktif) dan dengan foto; riwayat & infinite scroll > 20 item.
+- Catatan: upload foto Service hanya di memori — bila app ditutup sebelum terkirim, foto perlu diambil ulang (keputusan user).

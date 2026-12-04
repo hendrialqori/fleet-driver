@@ -1,4 +1,8 @@
-import type { ServiceRequest, ServiceRequestBody } from "@/shared/types/api"
+import type {
+  ServiceRequest,
+  ServiceRequestBody,
+  ServiceType,
+} from "@/shared/types/api"
 import { timeInputWIB } from "@/shared/utils/datetime"
 
 import type { ServiceFormValues } from "./types"
@@ -11,10 +15,19 @@ export const FORM_FIELDS = new Set([
   "workshop_name",
   "complaint",
   "service_types",
+  "documentation_photos",
 ])
 
-/** Isi form → body `POST` / `PUT /service-requests`. */
-export function toBody(values: ServiceFormValues): ServiceRequestBody {
+/**
+ * Isi form → body `POST` / `PUT /service-requests`. `knownTypes` (dari
+ * `GET /service-types`): jenis lama yang sudah dihapus (mis. `lainnya`) tidak
+ * dikirim ulang, karena server membalas 422.
+ */
+export function toBody(
+  values: ServiceFormValues,
+  knownTypes?: readonly ServiceType[]
+): ServiceRequestBody {
+  const known = knownTypes ? new Set(knownTypes.map((t) => t.value)) : null
   // PUT mengganti seluruh isi: selalu kirim semua field (opsional → null/[]).
   return {
     plate_number: values.plate ?? "",
@@ -22,7 +35,9 @@ export function toBody(values: ServiceFormValues): ServiceRequestBody {
     departure_time: values.departureTime || null,
     workshop_name: values.workshopName.trim() || null,
     complaint: values.complaint.trim(),
-    service_types: values.serviceTypes,
+    service_types: known
+      ? values.serviceTypes.filter((t) => known.has(t))
+      : values.serviceTypes,
   }
 }
 

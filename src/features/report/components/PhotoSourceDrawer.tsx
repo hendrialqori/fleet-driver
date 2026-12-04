@@ -6,6 +6,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { PhotoSourceOption } from "@/components/PhotoSourceOption"
 import {
   Drawer,
   DrawerClose,
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui/drawer"
 
 import type { PhotoFieldMeta } from "../constants"
-import { PhotoSourceOption } from "./PhotoSourceOption"
 
 interface PhotoSourceDrawerProps {
   open: boolean

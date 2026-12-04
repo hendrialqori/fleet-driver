@@ -7,3 +7,7 @@ export const CARD_CLASS = "rounded-2xl border border-zinc-200 bg-white p-4"
 
 export const MAX_COMPLAINT = 2000
 export const MAX_WORKSHOP = 255
+export const MAX_REJECTION_REASON = 300
+
+/** Batas foto per jenis (dokumentasi / bukti service). */
+export const MAX_PHOTOS = 4

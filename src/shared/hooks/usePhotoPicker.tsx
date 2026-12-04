@@ -1,24 +1,27 @@
 import { useRef, type ChangeEvent, type ReactNode } from "react"
 
-import type { PhotoSource } from "../types"
+import type { PhotoSource } from "@/shared/types/photo"
 
 /**
  * Dua `<input type="file">` tersembunyi: kamera (`capture`) dan galeri.
  * `openCamera`/`openGallery` WAJIB dipanggil langsung di handler klik
- * (bukan setelah `await`) agar tidak diblokir browser.
+ * (bukan setelah `await`) agar tidak diblokir browser. `multiple`: galeri
+ * boleh memilih beberapa foto sekaligus; `onPicked` menerima semua file
+ * pilihan (minimal satu).
  */
 export function usePhotoPicker(
-  onPicked: (file: File, source: PhotoSource) => void
+  onPicked: (files: File[], source: PhotoSource) => void,
+  options: { multiple?: boolean } = {}
 ): { openCamera: () => void; openGallery: () => void; inputs: ReactNode } {
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
 
   const handleChange =
     (source: PhotoSource) => (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0]
+      const files = [...(event.target.files ?? [])]
       // Reset agar file yang sama bisa dipilih lagi.
       event.target.value = ""
-      if (file) onPicked(file, source)
+      if (files.length > 0) onPicked(files, source)
     }
 
   const inputs = (
@@ -38,6 +41,7 @@ export function usePhotoPicker(
         ref={galleryRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
+        multiple={options.multiple}
         className="sr-only"
         tabIndex={-1}
         aria-hidden

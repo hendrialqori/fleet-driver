@@ -8,8 +8,11 @@ import { useServiceActions } from "../hooks/useServiceActions"
 import { useServiceFormSubmit } from "../hooks/useServiceFormSubmit"
 import { useServicePermissions } from "../hooks/useServicePermissions"
 import { useServiceRequest } from "../hooks/useServiceRequest"
+import { useServiceTypes } from "../hooks/useServiceTypes"
 import { errorMessage, serviceAbilities } from "../utils"
 import { PageHeader } from "@/components/PageHeader"
+import { ServicePhotoGallery } from "./ServicePhotoGallery"
+import { ServicePhotoManager } from "./ServicePhotoManager"
 import { ServiceRequestForm } from "./ServiceRequestForm"
 
 /** Ubah pengajuan (`/service/:id/ubah`), hanya pemilik & `pending`. */
@@ -18,6 +21,7 @@ export function ServiceEditPage() {
   const query = useServiceRequest(id)
   const { update } = useServiceActions()
   const { me } = useServicePermissions()
+  const serviceTypes = useServiceTypes().data
   const { serverErrors, setServerErrors, onError, onSaved } =
     useServiceFormSubmit()
   const request = query.data
@@ -59,11 +63,20 @@ export function ServiceEditPage() {
         initialValues={fromRequest(request)}
         submitLabel="Simpan perubahan"
         pending={update.isPending}
+        // Foto diubah langsung lewat /photos (bukan lewat "Simpan perubahan").
+        photos={
+          request.photos ? (
+            <ServicePhotoManager request={request} type="documentation" />
+          ) : (
+            <ServicePhotoGallery request={request} type="documentation" />
+          )
+        }
+        photosHint="Foto kerusakan atau kondisi kendaraan. Perubahan foto langsung tersimpan."
         serverErrors={serverErrors}
         onSubmit={(values) => {
           setServerErrors(null)
           update.mutate(
-            { id, body: toBody(values) },
+            { id, body: toBody(values, serviceTypes) },
             {
               onSuccess: (saved) => onSaved(saved, "Pengajuan diperbarui"),
               onError,

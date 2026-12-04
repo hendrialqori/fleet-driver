@@ -5,12 +5,21 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer"
 import type { ServiceRequest } from "@/shared/types/api"
-import { timeInputWIB, todayKeyWIB } from "@/shared/utils/datetime"
+import {
+  dayKeyWIB,
+  timeInputWIB,
+  todayKeyWIB,
+  type DateInput,
+} from "@/shared/utils/datetime"
 
 import { INPUT_CLASS } from "../constants"
 import { useServiceActions } from "../hooks/useServiceActions"
 import { errorMessage, isGoneOrForbidden, toFieldErrors } from "../utils"
 import { FieldMessage } from "./FieldMessage"
+
+/** "YYYY-MM-DD HH:MM" di WIB (format `returned_at`). */
+const wibStamp = (value: DateInput) =>
+  `${dayKeyWIB(value)} ${timeInputWIB(value)}`
 
 /**
  * Isi jam pulang lalu selesaikan. Tanggal bisa berbeda dari tanggal service
@@ -35,9 +44,20 @@ export function CompleteServiceForm({
       setError("Isi tanggal dan jam pulang.")
       return
     }
+    // Perkiraan di HP (format "YYYY-MM-DD HH:MM" WIB bisa dibandingkan
+    // sebagai teks); keputusan akhir tetap dari server (422).
+    const returnedAt = `${date} ${time}`
+    if (request.departed_at && returnedAt < wibStamp(request.departed_at)) {
+      setError("Jam pulang tidak boleh sebelum jam pergi.")
+      return
+    }
+    if (returnedAt > wibStamp(new Date())) {
+      setError("Jam pulang tidak boleh di masa depan.")
+      return
+    }
     setError(undefined)
     complete.mutate(
-      { id: request.id, body: { returned_at: `${date} ${time}` } },
+      { id: request.id, body: { returned_at: returnedAt } },
       {
         onSuccess: () => {
           toast.success("Service selesai")
@@ -47,7 +67,9 @@ export function CompleteServiceForm({
           const fields = toFieldErrors(err)
           if (fields) {
             setError(
-              fields.returned_at ?? errorMessage(err, "Jam pulang tidak valid.")
+              fields.returned_at ??
+                fields.proof_photos ??
+                errorMessage(err, "Jam pulang tidak valid.")
             )
           } else if (isGoneOrForbidden(err)) {
             onDone()

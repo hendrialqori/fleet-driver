@@ -48,8 +48,9 @@ src/
 ├── features/<fitur>/{components,hooks,services}/ + types.ts + index.ts
 │   fitur: auth, report, vehicle, upload-queue, account, service, notification
 ├── shared/{lib,hooks,utils,types}/   # lintas-fitur (api.ts, queryClient.ts, datetime.ts, compressImage.ts, types/api.ts)
-├── layouts/                          # MainLayout (header merah Laporan + BottomNav 4 tab), AuthLayout
-├── components/PageHeader.tsx         # header merah Akun/Service/Notifikasi (+ tombol kembali / aksi kanan)
+├── layouts/                          # MainLayout (header merah Laporan + BottomNav 4 tab, +Approval untuk supervisor), AuthLayout
+├── components/PageHeader.tsx         # header merah Akun/Service/Approval/Notifikasi (+ tombol kembali / aksi kanan)
+├── components/CameraCapture.tsx      # kamera di dalam app (Laporan & foto Service)
 ├── components/ui/                    # komponen shadcn (hasil generate)
 ├── App.tsx                           # router + providers
 └── main.tsx
@@ -64,7 +65,7 @@ src/
 - TypeScript strict, **tanpa `any`** (pakai `unknown` + penyempitan). Tipe API ada di `shared/types/api.ts` — jangan diduplikasi.
 - Semua HTTP lewat instance axios di `shared/lib/api.ts`; jangan `fetch` langsung. Error selalu `ApiError` dengan `kind`: `network | unauthorized | validation | too_large | server`.
 - `FormData`: **jangan set `Content-Type` manual**. Jangan kirim cookie (`withCredentials: false`).
-- Server state lewat TanStack Query (query key di `shared/lib/queryKeys.ts`: `['me']`, `['vehicles', driverId]`, `['today-log', driverId]`, `['service-requests', driverId, scope]`, `['service-request', driverId, id]`, `['service-types']`, `['notifications', driverId]`, `['notifications-unread', driverId]`, `['push-public-key']`). Setelah POST sukses pakai `setQueryData` dari respons, bukan refetch.
+- Server state lewat TanStack Query (query key di `shared/lib/queryKeys.ts`: `['me']`, `['vehicles', driverId]`, `['today-log', driverId]`, `['service-requests', driverId, scope]` (scope `mine | approval | approval-history`), `['service-request', driverId, id]`, `['service-types']`, `['notifications', driverId]`, `['notifications-unread', driverId]`, `['push-public-key']`). Setelah POST sukses pakai `setQueryData` dari respons, bukan refetch.
 - State antrean/draf: store idb-keyval + `useSyncExternalStore`, bukan Context besar atau library.
 - Semua teks UI **Bahasa Indonesia**. Pesan 422 dari server ditampilkan apa adanya.
 - Waktu/tanggal: selalu lewat `shared/utils/datetime.ts` (zona **Asia/Pontianak**, ISO dengan offset `+07:00`). Jangan `toISOString()` untuk nilai yang dikirim ke API.
@@ -82,7 +83,7 @@ src/
 7. 401 → hapus token & cache, ke `/login`, **antrean tetap disimpan**. Network/5xx → retry backoff. 422 → gagal + pesan. 413 → kompres ulang lebih kecil, coba sekali lagi.
 8. Kelengkapan: odometer awal & akhir wajib; foto BBM opsional tapi harus berpasangan. Progres "N dari 4 foto" terisi dari kiri, menghitung foto server + antrean (draf tidak).
 9. Hanya Nota BBM yang menampilkan jam ("Terkirim · HH.mm" dari `fuel_receipt_uploaded_at`).
-10. Service (SPEC C.11): hak akses dari `driver.permissions` (login / `GET /me`) + status + pemilik, dihitung **hanya** di `serviceAbilities()` (`features/service/utils.ts`) — jangan cek permission/status langsung di komponen. Jenis service diambil dari `GET /service-types`, jangan ditulis manual. Approve, Hapus, dan Selesaikan wajib dikonfirmasi.
+10. Service (SPEC C.11): hak akses dari `driver.permissions` (login / `GET /me`) + status + pemilik + `driver.position`, dihitung **hanya** di `serviceAbilities()` (`features/service/utils.ts`) — jangan cek permission/status langsung di komponen. Jenis service diambil dari `GET /service-types`, jangan ditulis manual (jenis lama yang tidak ada di sana tidak dikirim ulang). Approve, Hapus, dan Selesaikan wajib dikonfirmasi; Tolak wajib alasan. Pengajuan supervisor driver hanya diputuskan admin. Foto pengajuan: maks 4 per jenis, diperkecil di HP, satu foto per request lewat `useServicePhotos` (bukan antrean Laporan); foto dokumentasi saat mengajukan ikut dalam `POST /service-requests`.
 
 ## Gotcha
 

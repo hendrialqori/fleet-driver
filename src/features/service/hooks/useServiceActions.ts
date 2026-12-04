@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { useAuth } from "@/features/auth"
 import { queryKeys } from "@/shared/lib/queryKeys"
 import type {
+  MeResponse,
   ServiceCompletionBody,
   ServiceRequest,
   ServiceRequestBody,
@@ -14,9 +15,17 @@ import {
   completeServiceRequest,
   createServiceRequest,
   deleteServiceRequest,
+  rejectServiceRequest,
   updateServiceRequest,
+  type UploadProgressHandler,
 } from "../services/serviceApi"
 import { isGoneOrForbidden } from "../utils"
+
+interface CreateInput {
+  body: ServiceRequestBody
+  photos: readonly File[]
+  onProgress?: UploadProgressHandler
+}
 
 /**
  * Aksi pengajuan service. Sukses: detail diisi dari respons (setQueryData)
@@ -31,6 +40,27 @@ export function useServiceActions() {
     queryClient.invalidateQueries({
       queryKey: queryKeys.serviceRequestLists(driverId),
     })
+
+  /**
+   * Badge Approval (`pending_approval_count` dari `GET /me`): langsung
+   * dikurangi setelah approve/tolak, lalu dicek ulang ke server.
+   */
+  const refreshApprovalCount = (decided: boolean) => {
+    if (decided) {
+      queryClient.setQueryData<MeResponse>(queryKeys.me, (data) => {
+        const count = data?.driver.pending_approval_count
+        return data && count !== undefined
+          ? {
+              driver: {
+                ...data.driver,
+                pending_approval_count: Math.max(0, count - 1),
+              },
+            }
+          : data
+      })
+    }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.me })
+  }
 
   const onSaved = (request: ServiceRequest) => {
     queryClient.setQueryData(
@@ -51,8 +81,15 @@ export function useServiceActions() {
     }
   }
 
+  /** Approve/tolak: 403 (mis. sudah diputuskan orang lain) → badge dicek ulang. */
+  const onDecisionError = (id: number) => (error: unknown) => {
+    onError(id)(error)
+    if (isGoneOrForbidden(error)) refreshApprovalCount(false)
+  }
+
   const create = useMutation({
-    mutationFn: createServiceRequest,
+    mutationFn: ({ body, photos, onProgress }: CreateInput) =>
+      createServiceRequest(body, photos, onProgress),
     onSuccess: onSaved,
     onError: onError(null),
   })
@@ -77,8 +114,21 @@ export function useServiceActions() {
 
   const approve = useMutation({
     mutationFn: (id: number) => approveServiceRequest(id),
-    onSuccess: onSaved,
-    onError: (error, id) => onError(id)(error),
+    onSuccess: (request) => {
+      onSaved(request)
+      refreshApprovalCount(true)
+    },
+    onError: (error, id) => onDecisionError(id)(error),
+  })
+
+  const reject = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      rejectServiceRequest(id, { reason }),
+    onSuccess: (request) => {
+      onSaved(request)
+      refreshApprovalCount(true)
+    },
+    onError: (error, { id }) => onDecisionError(id)(error),
   })
 
   const complete = useMutation({
@@ -88,5 +138,5 @@ export function useServiceActions() {
     onError: (error, { id }) => onError(id)(error),
   })
 
-  return { create, update, remove, approve, complete }
+  return { create, update, remove, approve, reject, complete }
 }

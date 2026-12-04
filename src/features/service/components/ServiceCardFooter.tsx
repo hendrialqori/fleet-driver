@@ -4,7 +4,7 @@ import type { ServiceRequest } from "@/shared/types/api"
 
 import { formatDayMonthTime } from "../utils"
 
-/** Baris status di bawah kartu daftar pengajuan. */
+/** Baris status di bawah kartu daftar pengajuan (menu Service). */
 export function ServiceCardFooter({ request }: { request: ServiceRequest }) {
   if (request.status === "pending") {
     return (
@@ -14,15 +14,19 @@ export function ServiceCardFooter({ request }: { request: ServiceRequest }) {
       </span>
     )
   }
+  if (request.status === "rejected") {
+    return (
+      <span className="min-w-0 truncate text-muted-foreground">
+        Ditolak oleh <strong>{request.rejector_name ?? "-"}</strong>
+        {request.rejected_at && ` · ${formatDayMonthTime(request.rejected_at)}`}
+      </span>
+    )
+  }
   if (request.status === "approved") {
     return (
-      <span className="flex min-w-0 items-center gap-2 text-green-800">
-        <CheckIcon className="size-4 shrink-0" aria-hidden />
-        <span className="truncate">
-          Disetujui oleh <strong>{request.approver_name ?? "-"}</strong>
-          {request.approved_at &&
-            ` · ${formatDayMonthTime(request.approved_at)}`}
-        </span>
+      <span className="min-w-0 truncate text-muted-foreground">
+        Disetujui oleh <strong>{request.approver_name ?? "-"}</strong>
+        {request.approved_at && ` · ${formatDayMonthTime(request.approved_at)}`}
       </span>
     )
   }

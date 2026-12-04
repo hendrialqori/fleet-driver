@@ -17,9 +17,11 @@ import {
 } from "@/features/vehicle"
 import { useObjectUrls } from "@/shared/hooks/useObjectUrls"
 import { useOnlineStatus } from "@/shared/hooks/useOnlineStatus"
+import { usePhotoPicker } from "@/shared/hooks/usePhotoPicker"
 import { isOnline } from "@/shared/lib/networkStatus"
 import type { PhotoField } from "@/shared/types/api"
 import { PHOTO_FIELD_ORDER } from "@/shared/types/photo"
+import { supportsInAppCamera } from "@/shared/utils/camera"
 import { todayKeyWIB } from "@/shared/utils/datetime"
 import { toMediaUrl } from "@/shared/utils/mediaUrl"
 import { saveBlob } from "@/shared/utils/saveBlob"
@@ -27,7 +29,6 @@ import { saveBlob } from "@/shared/utils/saveBlob"
 import { PHOTO_FIELD_META } from "../constants"
 import { useDrafts } from "../hooks/useDrafts"
 import { usePhotoCapture } from "../hooks/usePhotoCapture"
-import { usePhotoPicker } from "../hooks/usePhotoPicker"
 import { useSlotStates, type QueueSlotInfo } from "../hooks/useSlotStates"
 import { useTodayLog } from "../hooks/useTodayLog"
 import { fetchPhotoBlob } from "../services/photoDownload"
@@ -35,7 +36,6 @@ import {
   countFilled,
   fuelPairWarning,
   photoFileName,
-  supportsInAppCamera,
   type PhotoPresence,
 } from "../utils"
 import { EmptyVehicleCard } from "./EmptyVehicleCard"
@@ -48,7 +48,7 @@ import { SaveBar } from "./SaveBar"
 
 // Kamera di dalam app (+ react-webcam) dimuat terpisah: baru dibutuhkan saat
 // driver memotret. Dimuat lebih awal begitu pilihan sumber foto dibuka.
-const loadCamera = () => import("./CameraCapture")
+const loadCamera = () => import("@/components/CameraCapture")
 const CameraCapture = lazy(() =>
   loadCamera().then((m) => ({ default: m.CameraCapture }))
 )
@@ -80,9 +80,9 @@ export function ReportPage() {
 
   // Field tujuan file yang dipilih (input file ada di luar drawer).
   const pickFieldRef = useRef<PhotoField | null>(null)
-  const picker = usePhotoPicker((file, source) => {
+  const picker = usePhotoPicker(([file], source) => {
     const field = pickFieldRef.current
-    if (field) void capture(field, file, source)
+    if (field && file) void capture(field, file, source)
   })
 
   const log = logQuery.data?.log ?? null

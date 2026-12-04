@@ -4,6 +4,10 @@ import { api, ApiError, isApiError } from "@/shared/lib/api"
 import type {
   Paginated,
   ServiceCompletionBody,
+  ServicePhoto,
+  ServicePhotoResponse,
+  ServicePhotoType,
+  ServiceRejectionBody,
   ServiceRequest,
   ServiceRequestBody,
   ServiceRequestResponse,
@@ -12,15 +16,27 @@ import type {
 
 import type { ServiceListScope } from "../types"
 
-// Endpoint pengajuan service (docs/SPEC.md C.11). Semua lewat instance axios
+// Endpoint pengajuan service (docs/SPEC.md B.10). Semua lewat instance axios
 // (token driver, normalisasi ApiError, 401 → login).
+
+/** Persen upload (0–100, dibulatkan) dari progres axios. */
+export type UploadProgressHandler = (percent: number) => void
+
+function toUploadProgress(onProgress?: UploadProgressHandler) {
+  if (!onProgress) return undefined
+  return (event: { loaded: number; total?: number }) => {
+    if (event.total) {
+      onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)))
+    }
+  }
+}
 
 export async function fetchServiceRequests(
   scope: ServiceListScope,
   page: number
 ): Promise<Paginated<ServiceRequest>> {
   const res = await api.get<Paginated<ServiceRequest>>("/service-requests", {
-    params: scope === "approval" ? { scope, page } : { page },
+    params: scope === "mine" ? { page } : { scope, page },
   })
   return res.data
 }
@@ -35,10 +51,35 @@ export async function fetchServiceTypes(): Promise<ServiceType[]> {
   return res.data
 }
 
+/**
+ * `POST /service-requests` (multipart): foto dokumentasi ikut dalam request
+ * yang sama agar supervisor yang menerima notifikasi langsung melihatnya.
+ * Array dikirim per item (`service_types[]`, `documentation_photos[]`).
+ */
 export async function createServiceRequest(
-  body: ServiceRequestBody
+  body: ServiceRequestBody,
+  photos: readonly File[],
+  onProgress?: UploadProgressHandler
 ): Promise<ServiceRequest> {
-  const res = await api.post<ServiceRequestResponse>("/service-requests", body)
+  const form = new FormData()
+  form.append("plate_number", body.plate_number)
+  form.append("service_date", body.service_date)
+  if (body.departure_time) form.append("departure_time", body.departure_time)
+  if (body.workshop_name) form.append("workshop_name", body.workshop_name)
+  form.append("complaint", body.complaint)
+  for (const type of body.service_types) form.append("service_types[]", type)
+  for (const photo of photos) {
+    form.append("documentation_photos[]", photo, photo.name)
+  }
+  // Content-Type tidak diset: browser mengisi boundary multipart.
+  const res = await api.post<ServiceRequestResponse>(
+    "/service-requests",
+    form,
+    {
+      onUploadProgress:
+        photos.length > 0 ? toUploadProgress(onProgress) : undefined,
+    }
+  )
   return res.data.service_request
 }
 
@@ -64,6 +105,42 @@ export async function approveServiceRequest(
     `/service-requests/${id}/approval`
   )
   return res.data.service_request
+}
+
+export async function rejectServiceRequest(
+  id: number,
+  body: ServiceRejectionBody
+): Promise<ServiceRequest> {
+  const res = await api.post<ServiceRequestResponse>(
+    `/service-requests/${id}/rejection`,
+    body
+  )
+  return res.data.service_request
+}
+
+/** Satu foto per request (`type` + `photo`) → 201 `{ photo }`. */
+export async function uploadServicePhoto(
+  id: number,
+  type: ServicePhotoType,
+  photo: File,
+  onProgress?: UploadProgressHandler
+): Promise<ServicePhoto> {
+  const form = new FormData()
+  form.append("type", type)
+  form.append("photo", photo, photo.name)
+  const res = await api.post<ServicePhotoResponse>(
+    `/service-requests/${id}/photos`,
+    form,
+    { onUploadProgress: toUploadProgress(onProgress) }
+  )
+  return res.data.photo
+}
+
+export async function deleteServicePhoto(
+  id: number,
+  photoId: number
+): Promise<void> {
+  await api.delete(`/service-requests/${id}/photos/${photoId}`)
 }
 
 export async function completeServiceRequest(

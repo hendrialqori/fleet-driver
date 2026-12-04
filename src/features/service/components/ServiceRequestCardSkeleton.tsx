@@ -1,19 +1,14 @@
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** Placeholder seukuran `ServiceRequestCard` saat daftar pertama kali dimuat. */
-export function ServiceRequestCardSkeleton({
-  showDriver = false,
-}: {
-  /** Daftar "Perlu approve": baris info lebih panjang (ada nama pengaju). */
-  showDriver?: boolean
-}) {
+export function ServiceRequestCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
       <div className="flex flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-2">
             <Skeleton className="h-6 w-32" />
-            <Skeleton className={showDriver ? "h-4 w-56" : "h-4 w-44"} />
+            <Skeleton className="h-4 w-44" />
           </div>
           <Skeleton className="h-7 w-28 rounded-full" />
         </div>

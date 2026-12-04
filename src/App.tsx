@@ -73,6 +73,12 @@ const router = createBrowserRouter([
                 }),
               },
               {
+                path: "/approval",
+                lazy: async () => ({
+                  Component: (await loadServicePages()).ApprovalPage,
+                }),
+              },
+              {
                 path: "/akun",
                 lazy: async () => ({
                   Component: (await loadAccountPage()).AccountPage,

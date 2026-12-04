@@ -16,17 +16,10 @@ import { ServiceTypeChips } from "./ServiceTypeChips"
  */
 export const ServiceRequestCard = memo(function ServiceRequestCard({
   request,
-  showDriver = false,
 }: {
   request: ServiceRequest
-  /** Daftar "Perlu approve": tampilkan nama pengaju. */
-  showDriver?: boolean
 }) {
-  const meta = [
-    showDriver ? request.driver?.fullname : null,
-    formatServiceDate(request),
-    request.workshop_name,
-  ]
+  const meta = [formatServiceDate(request), request.workshop_name]
     .filter(Boolean)
     .join(" · ")
 

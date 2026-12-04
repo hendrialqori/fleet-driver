@@ -140,7 +140,11 @@ export function VehiclePickerBody({
             {results.map((vehicle) => {
               const checked = choice === vehicle.plate_number
               return (
-                <li key={vehicle.id}>
+                <li
+                  key={vehicle.id}
+                  // Baris di luar layar tidak di-layout/paint (armada bisa banyak).
+                  className="[contain-intrinsic-size:auto_80px] [content-visibility:auto]"
+                >
                   <label
                     className={cn(
                       "flex cursor-pointer items-center gap-4 rounded-2xl border px-3 py-3 transition-colors",

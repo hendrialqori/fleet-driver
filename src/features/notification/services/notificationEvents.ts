@@ -35,6 +35,10 @@ function handlePushReceived(payload: PushPayload) {
     queryKey: queryKeys.notificationsUnread(driverId),
   })
   void refreshFirstNotificationsPage(driverId)
+  // Pengajuan baru masuk (supervisor): badge Approval dari `GET /me`.
+  if (payload.type === "service_request_submitted") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.me })
+  }
   const id = payload.service_request_id
   if (id !== null) {
     void queryClient.invalidateQueries({

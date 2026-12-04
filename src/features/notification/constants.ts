@@ -1,4 +1,10 @@
-import { BellIcon, CheckIcon, WrenchIcon, type LucideIcon } from "lucide-react"
+import {
+  BellIcon,
+  CheckIcon,
+  WrenchIcon,
+  XIcon,
+  type LucideIcon,
+} from "lucide-react"
 
 export interface NotificationStyle {
   icon: LucideIcon
@@ -15,6 +21,10 @@ const STYLES = new Map<string, NotificationStyle>([
   [
     "service_request_approved",
     { icon: CheckIcon, tone: "bg-green-100 text-green-700" },
+  ],
+  [
+    "service_request_rejected",
+    { icon: XIcon, tone: "bg-red-100 text-red-700" },
   ],
 ])
 

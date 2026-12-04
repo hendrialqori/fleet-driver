@@ -22,6 +22,11 @@ export interface Driver {
    * belum membawanya sampai `GET /me` dimuat.
    */
   permissions?: string[]
+  /**
+   * Supervisor: jumlah pengajuan yang menunggu keputusannya (badge menu
+   * Approval). Hanya dari `GET /me`.
+   */
+  pending_approval_count?: number
 }
 
 export interface LoginRequest {
@@ -72,7 +77,9 @@ export interface ValidationErrorBody {
 // ---------------------------------------------------------------------------
 // Service (pengajuan service kendaraan)
 
-export type ServiceRequestStatus = "pending" | "approved" | "completed"
+/** `rejected` final: hanya bisa dilihat dan dihapus pengaju. */
+export type ServiceRequestStatus =
+  "pending" | "approved" | "completed" | "rejected"
 
 /** Jenis service dari `GET /service-types` dan di dalam objek pengajuan. */
 export interface ServiceType {
@@ -80,12 +87,26 @@ export interface ServiceType {
   label: string
 }
 
+/** `documentation` (saat pending) atau `proof` / bukti service (saat approved). */
+export type ServicePhotoType = "documentation" | "proof"
+
+export interface ServicePhoto {
+  id: number
+  type?: ServicePhotoType
+  url: string // ukuran penuh (WebP)
+  thumbnail_url: string // grid
+  created_at: string // ISO 8601
+}
+
+export type DeciderRole = "supervisor" | "admin"
+
 export interface ServiceRequest {
   id: number
   status: ServiceRequestStatus
   plate_number: string
   vehicle: { id: number; plate_number: string; brand_model: string } | null
-  driver: { id: number; fullname: string } | null
+  /** `null` bila akun driver sudah dihapus. */
+  driver: { id: number; fullname: string; position?: DriverPosition } | null
   service_date: string // YYYY-MM-DD
   departed_at: string | null // ISO 8601
   returned_at: string | null // ISO 8601
@@ -94,14 +115,30 @@ export interface ServiceRequest {
   service_types: ServiceType[]
   approved_at: string | null // ISO 8601
   approver_name: string | null
-  approver_role: "supervisor" | "admin" | null
+  approver_role: DeciderRole | null
+  rejected_at: string | null // ISO 8601
+  rejection_reason: string | null
+  rejector_name: string | null
+  rejector_role: DeciderRole | null
   completed_at: string | null // ISO 8601
   created_at: string // ISO 8601
   updated_at: string // ISO 8601
+  photo_counts: Record<ServicePhotoType, number>
+  /** Hanya di detail & respons aksi (daftar cukup `photo_counts`). */
+  photos?: Record<ServicePhotoType, ServicePhoto[]>
 }
 
 export interface ServiceRequestResponse {
   service_request: ServiceRequest
+}
+
+/** `POST /service-requests/{id}/photos` → 201. */
+export interface ServicePhotoResponse {
+  photo: ServicePhoto
+}
+
+export interface ServiceRejectionBody {
+  reason: string // wajib, maks 300
 }
 
 export interface Paginated<T> {
@@ -112,7 +149,10 @@ export interface Paginated<T> {
   total: number
 }
 
-/** Body `POST` / `PUT /service-requests` (PUT mengganti seluruh isi). */
+/**
+ * Body `PUT /service-requests` (JSON, mengganti seluruh isi). `POST` memakai
+ * field yang sama sebagai multipart + `documentation_photos[]`.
+ */
 export interface ServiceRequestBody {
   plate_number: string
   service_date: string // YYYY-MM-DD
@@ -131,8 +171,8 @@ export interface ServiceCompletionBody {
 
 /**
  * Notifikasi tersimpan di server. `type` dikenal: `service_request_submitted`
- * (supervisor) dan `service_request_approved` (driver pengaju); type baru
- * bisa muncul nanti → tampil dengan ikon umum.
+ * (supervisor), `service_request_approved` dan `service_request_rejected`
+ * (driver pengaju); type baru bisa muncul nanti → tampil dengan ikon umum.
  */
 export interface DriverNotification {
   id: string

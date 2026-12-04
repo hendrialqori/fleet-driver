@@ -122,6 +122,34 @@ export function formatDayMonth(value: DateInput): string {
   return tidyMonth(dayMonthFormat.format(toDate(value)))
 }
 
+const dayMonthYearFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
+
+/** "24 Nov 2026" */
+export function formatDayMonthYear(value: DateInput): string {
+  return tidyMonth(dayMonthYearFormat.format(toDate(value)))
+}
+
+const monthYearFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  month: "long",
+  year: "numeric",
+})
+
+/** "November 2026" */
+export function formatMonthYear(value: DateInput): string {
+  return monthYearFormat.format(toDate(value))
+}
+
+/** `'YYYY-MM'` di WIB (kunci pengelompokan per bulan). */
+export function monthKeyWIB(value: DateInput): string {
+  return dayKeyWIB(value).slice(0, 7)
+}
+
 /** Tanggal `YYYY-MM-DD` sebagai waktu (tengah hari WIB) untuk formatter. */
 export function dayKeyToDate(dayKey: string): Date {
   return new Date(`${dayKey}T12:00:00${OFFSET_LABEL}`)

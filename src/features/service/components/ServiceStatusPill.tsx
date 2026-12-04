@@ -7,7 +7,8 @@ import { STATUS_LABEL } from "../utils"
 const STYLE: Record<ServiceRequestStatus, string> = {
   pending: "bg-amber-100 text-amber-900",
   approved: "bg-green-100 text-green-800",
-  completed: "bg-blue-100 text-blue-800",
+  completed: "bg-zinc-100 text-zinc-700",
+  rejected: "bg-red-100 text-red-800",
 }
 
 export function ServiceStatusPill({
