@@ -25,6 +25,10 @@ export function useLogin() {
       queryClient.clear()
       saveLogin(res)
       queryClient.setQueryData(meQueryKey, { driver: res.driver })
+      // Badge Approval (`pending_approval_count`) hanya ada di `GET /me`.
+      if (res.driver.pending_approval_count === undefined) {
+        void queryClient.invalidateQueries({ queryKey: meQueryKey })
+      }
       for (const handler of loginHandlers) handler(res)
       // Minta penyimpanan persisten agar antrean/cache tidak dihapus browser.
       void navigator.storage?.persist?.().catch(() => false)

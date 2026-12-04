@@ -44,7 +44,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 5: tambahan field item `lastAttemptAt` (untuk "Terakhir dicoba HH.mm") dan `shrunk` (413 sekali).
 - Fase 5: `plate_number` diputuskan saat kirim: hanya bila cache `today-log` masih `null`; bila cache belum ada, `GET /activity-logs/today` dulu (`fetchTodayLog` dipindah ke `shared/lib/todayLogApi.ts` agar dipakai report + antrean).
 - Fase 5: event `offline` membatalkan upload yang sedang berjalan (AbortController) → item langsung `pending`, tidak menunggu timeout 60 dtk.
-- Fase 5: auth store memeriksa ulang localStorage saat `focus`/`visibilitychange`/`online`/`pageshow` (token yang dihapus manual di tab yang sama tidak memicu event `storage`).
+- Fase 5: auth store memeriksa ulang localStorage saat `focus`/`visibilitychange`/`online`/`pageshow` (token yang dihapus manual di tab yang sama tidak memicu event `storage`). **Dibuang (penyederhanaan, 2026-12-04):** token dibaca sekali saat start lalu disimpan di memori; hanya event `storage` (tab lain) yang dipantau. Token kedaluwarsa ditangani `isAuthValid` saat render + 401 dari server.
 - Fase 5: item network/5xx yang sudah dicoba tampil di drawer sebagai "Gagal N× · <alasan>" + Ulangi (sesuai desain 06), statusnya tetap `pending`. Banner: kuning bila ada item menunggu; merah "N foto gagal dikirim" bila hanya ada gagal/kedaluwarsa.
 - Fase 5: sebelum log ada, kendaraan di kartu diambil dari item antrean hari ini (sudah terkunci) lalu pilihan driver. Progres N dari 4 = server + item antrean hari ini (tidak termasuk kedaluwarsa).
 - Fase 5: `crypto.randomUUID` hanya di secure context → `shared/utils/id.ts` punya cadangan `getRandomValues` (tes via IP LAN http).
@@ -53,7 +53,7 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 6: precache app shell tanpa font Noto Serif & subset Figtree non-latin. `navigateFallbackDenylist` untuk `/api/` & `/storage/`. Runtime cache hanya `/storage/*` (CacheFirst, 60 entri / 7 hari, status 0/200 karena gambar lintas origin = opaque). `/api/driver/*` tidak pernah di-cache SW (diverifikasi).
 - Fase 6: `useInstallPrompt` (shared/hooks) menangkap `beforeinstallprompt` di level modul; kartu "Pasang di HP" di Login (`LoginPage` = LoginForm + InstallAppCard) hanya tampil bila bisa dipasang.
 - Fase 6: `navigator.storage.persist()` dipanggil sekali setelah login sukses.
-- Fase 6: bundle JS ±646 KB (207 KB gzip) memicu peringatan ukuran chunk Vite — tidak ada library yang ter-bundle utuh; dibiarkan (di-precache SW).
+- Fase 6: bundle JS ±646 KB (207 KB gzip) memicu peringatan ukuran chunk Vite — tidak ada library yang ter-bundle utuh; dibiarkan (di-precache SW). **Diperbarui (performa, 2026-12-03):** chunk dipecah (`vite.config.ts` `codeSplitting.groups`): `react` (react-dom + react-router) dan `vendor` (base-ui, TanStack, axios, sonner, cn, lucide) terpisah dari kode app, sehingga rilis baru hanya mengubah chunk app (±26 KB gzip). Halaman Login, Service, Akun, Notifikasi dimuat lewat `lazy` router (loader `load*` di `index.ts` fitur — halaman **jangan** di-re-export statis dari index, nanti ikut chunk utama); Laporan tetap di chunk utama. Kamera (react-webcam) `React.lazy`, di-preload saat pilihan sumber foto dibuka. JS awal 704 → 650 KB (220 → 207 KB gzip); setelah React Compiler diaktifkan 674 KB (216 KB gzip) — kode memoisasi compiler. Semua chunk tetap di-precache SW. React Compiler: 111 komponen/hook ter-compile, 0 dilewati (4 blok `try/finally` diubah ke rantai promise).
 - Fase 7: "Penyimpanan offline" = total ukuran foto antrean + draf di HP (default HANDOFF), bukan `navigator.storage.estimate()`: Chrome menambah padding besar untuk respons opaque (foto lintas origin yang di-cache SW) sehingga angka estimate bisa ratusan MB dan menyesatkan.
 - Fase 7: Keluar → bila ada foto belum terkirim (menunggu/gagal) tampil drawer konfirmasi "Masih ada N foto belum terkirim. Keluar tetap menyimpannya di HP ini." dengan tombol utama "Tunggu sinyal". Tanpa antrean → langsung keluar.
 - Fase 7: "Pasang aplikasi di HP": prompt instal bila tersedia; sudah terpasang → "Terpasang"; selain itu toast cara manual (iOS/browser lain).
@@ -75,3 +75,28 @@ Diperbarui oleh Claude Code setiap selesai fase (`/setup`, `/fase <n>`, `/lanjut
 - Fase 5: skenario "tutup app lalu buka lagi saat offline" butuh cache offline + service worker (Fase 6) — antrean di IndexedDB sudah terbukti bertahan; tampilan laporan offline diuji di Fase 6.
 - Fase 6 (tes manual di HP): pasang dari Chrome Android, ikon & splash merah PB1, mode pesawat. Service worker butuh HTTPS atau localhost — untuk tes via IP LAN pakai `chrome://inspect` port forwarding atau tunnel HTTPS.
 - iOS Safari tidak punya `beforeinstallprompt`: kartu "Pasang di HP" tidak muncul di iPhone (pasang manual lewat Share → Add to Home Screen).
+
+## Notifikasi + Web Push (2026-12-03, branch `feat/service-notifikasi`)
+
+- [x] Data dummy notifikasi diganti endpoint B.11 (`/notifications…`): daftar + "Muat lagi", tandai dibaca (optimistic) / tandai semua, state loading/error/kosong, waktu relatif, ikon per `type` (type tak dikenal → lonceng).
+- [x] Badge belum dibaca dari `unread-count`: buka app, kembali terlihat, tiap 30 dtk, push masuk, setelah tandai dibaca; `setAppBadge` bila didukung.
+- [x] `src/sw.ts`: `push` (showNotification + `push-received` ke semua tab) dan `notificationclick` (fokus tab yang ada → navigasi router, atau `openWindow`).
+- [x] Langganan push (`usePushSubscription`): kartu "Notifikasi" di Akun (toggle + kirim uji + keterangan denied/iPhone), kirim ulang langganan saat app dibuka, DELETE langganan sebelum logout manual.
+- [x] Komponen shadcn baru: `switch`.
+- [x] `tsc -b`, lint, build lolos.
+- [ ] Tes manual di HP (butuh HTTPS + backend dengan VAPID): supervisor menerima push saat driver lain mengajukan; driver menerima push saat di-approve; ketuk push → detail pengajuan yang benar (app tertutup dan terbuka); logout → langganan terhapus di server; iPhone: hanya setelah Tambahkan ke Layar Utama (iOS 16.4+).
+- Catatan: belum ada ikon `badge` monokrom untuk status bar Android (sementara Android memakai ikon bawaan). Tambahkan `public/icons/badge-96x96.png` (putih transparan) lalu isi `badge` di `handlePush` (`src/sw.ts`).
+
+## Foto pengajuan, Approval supervisor, penolakan (2026-12-04, branch `feat/service-notifikasi`)
+
+- [x] Tipe: status `rejected`, field penolakan, `photo_counts`/`photos`, `driver.position` di pengajuan, `pending_approval_count` di `GET /me`.
+- [x] Form Ajukan: kartu "Foto dokumentasi" (maks 4, kamera di dalam app / galeri multi-pilih, diperkecil 1600 px JPEG 0.8), dikirim dalam `POST /service-requests` multipart + progres. Ubah (pending): foto langsung lewat `/photos`. Jenis service yang tidak ada di `/service-types` tidak dikirim ulang.
+- [x] Detail: kartu status 4 status (+ "Menunggu persetujuan admin", kotak alasan penolakan), grid foto + viewer geser, kartu "Bukti service" n/4 (upload per foto berurutan, progres, "Ulangi", 413 → kompres ulang sekali), tombol sesuai `serviceAbilities()` (Tolak + Approve, Hapus pengajuan saat ditolak, selesaikan nonaktif sampai ada foto bukti).
+- [x] Bottom sheet Tolak (alasan wajib, n/300, 422 `reason`).
+- [x] Halaman `/approval` (tab Perlu approve + badge, Riwayat per bulan, infinite scroll), menu bottom nav ke-5 untuk supervisor. Menu Service hanya pengajuan sendiri.
+- [x] `GET /me` dimuat ulang saat kembali `visible`, setelah login, push `service_request_submitted`, approve/tolak (badge dikurangi di cache dulu).
+- [x] Notifikasi `service_request_rejected` (ikon silang merah).
+- [x] `CameraCapture`, `PhotoSourceOption` → `src/components/`; `usePhotoPicker` → `shared/hooks/` (galeri bisa multi-pilih); `supportsInAppCamera` → `shared/utils/camera.ts`. Perilaku Laporan tidak berubah.
+- [x] `tsc -b`, lint, build lolos; React Compiler 0 komponen dilewati.
+- [ ] Tes manual di HP (PWA standalone + backend asli): ajukan dengan 0/1/4 foto lewat kamera & galeri; foto ke-5 ditolak; ubah pending (tambah/hapus foto); supervisor approve & tolak (badge berkurang, push ke pengaju); 403 saat sudah diputuskan orang lain; pengajuan supervisor driver tidak muncul di Approval & tanpa tombol; bukti service + "Ulangi" saat sinyal putus (mode pesawat); selesaikan tanpa foto bukti (tombol nonaktif) dan dengan foto; riwayat & infinite scroll > 20 item.
+- Catatan: upload foto Service hanya di memori — bila app ditutup sebelum terkirim, foto perlu diambil ulang (keputusan user).

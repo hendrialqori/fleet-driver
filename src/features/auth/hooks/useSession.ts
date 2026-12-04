@@ -12,10 +12,11 @@ export const meQueryKey = queryKeys.me
 
 /**
  * Driver yang sedang login. Data dari localStorage tampil segera; `GET /me`
- * hanya sekali per app dibuka (profil jarang berubah, dan sesi sudah dicek
- * lewat 401 di request lain). Setelah login tidak dipanggil sama sekali:
- * datanya diisi dari respons `/login`. Tanpa refetch saat fokus/online/pindah
- * halaman; bila gagal (offline), dicoba lagi saat halaman berikutnya dibuka.
+ * dimuat saat app dibuka dan setiap kali app kembali ke depan
+ * (`visibilitychange`), karena membawa badge Approval
+ * (`pending_approval_count`). Juga dimuat ulang setelah approve/tolak dan saat
+ * push pengajuan baru masuk (invalidate). Tidak saat pindah halaman / online.
+ * Bila gagal (offline), dicoba lagi saat halaman berikutnya dibuka.
  * Error jaringan tidak me-logout (SPEC C.2); 401 ditangani interceptor.
  */
 export function useSession(): { driver: Driver | null; isFetching: boolean } {
@@ -26,7 +27,7 @@ export function useSession(): { driver: Driver | null; isFetching: boolean } {
     enabled: auth !== null,
     staleTime: Infinity,
     gcTime: Infinity,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: "always",
     refetchOnReconnect: false,
   })
 

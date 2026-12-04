@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 
 // Prompt "Pasang aplikasi" (SPEC C.8). `beforeinstallprompt` bisa muncul
 // sebelum React render, jadi ditangkap di level modul.
@@ -48,7 +48,7 @@ function subscribe(listener: () => void) {
 export function useInstallPrompt() {
   const canInstall = useSyncExternalStore(subscribe, getCanInstall, () => false)
 
-  const promptInstall = useCallback(async (): Promise<boolean> => {
+  async function promptInstall(): Promise<boolean> {
     const event = deferred
     if (!event) return false
     await event.prompt()
@@ -58,7 +58,7 @@ export function useInstallPrompt() {
     if (choice.outcome === "accepted") installed = true
     emit()
     return choice.outcome === "accepted"
-  }, [])
+  }
 
   return { canInstall, promptInstall, isStandalone: isStandalone() }
 }

@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { CheckIcon, MapPinIcon, SearchIcon, XIcon } from "lucide-react"
-import { useId, useMemo, useState } from "react"
+import { useId, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { DrawerClose, DrawerTitle } from "@/components/ui/drawer"
@@ -13,13 +13,27 @@ import { VehicleThumb } from "./VehicleThumb"
 /** Abaikan spasi & huruf besar/kecil: "kb8082" cocok dengan "KB 8082 CG". */
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, "")
 
-export function matchVehicle(vehicle: Vehicle, query: string): boolean {
+interface SearchEntry {
+  vehicle: Vehicle
+  plate: string
+  brand: string
+}
+
+/** Teks pencarian dinormalisasi sekali per daftar, bukan setiap ketikan. */
+function buildSearchIndex(vehicles: readonly Vehicle[]): SearchEntry[] {
+  return vehicles.map((vehicle) => ({
+    vehicle,
+    plate: normalize(vehicle.plate_number),
+    brand: normalize(vehicle.brand_model),
+  }))
+}
+
+function searchVehicles(index: SearchEntry[], query: string): Vehicle[] {
   const q = normalize(query)
-  if (!q) return true
-  return (
-    normalize(vehicle.plate_number).includes(q) ||
-    normalize(vehicle.brand_model).includes(q)
-  )
+  if (!q) return index.map((e) => e.vehicle)
+  return index
+    .filter((e) => e.plate.includes(q) || e.brand.includes(q))
+    .map((e) => e.vehicle)
 }
 
 export function VehiclePickerBody({
@@ -36,21 +50,13 @@ export function VehiclePickerBody({
   const radioName = useId()
 
   const vehicles = vehiclesQuery.data
-  const results = useMemo(
-    () => (vehicles ?? []).filter((v) => matchVehicle(v, query)),
-    [vehicles, query]
-  )
+  const index = buildSearchIndex(vehicles ?? [])
+  const results = searchVehicles(index, query)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div
-        className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-zinc-300"
-        aria-hidden
-      />
       <div className="flex items-center justify-between px-5 pt-4">
-        <DrawerTitle className="font-sans text-xl font-bold text-zinc-900">
-          Pilih kendaraan
-        </DrawerTitle>
+        <DrawerTitle>Pilih kendaraan</DrawerTitle>
         <DrawerClose
           aria-label="Tutup"
           className="-mr-2 flex size-11 items-center justify-center rounded-full text-zinc-700 active:bg-zinc-100"
@@ -128,7 +134,11 @@ export function VehiclePickerBody({
             {results.map((vehicle) => {
               const checked = choice === vehicle.plate_number
               return (
-                <li key={vehicle.id}>
+                <li
+                  key={vehicle.id}
+                  // Baris di luar layar tidak di-layout/paint (armada bisa banyak).
+                  className="[contain-intrinsic-size:auto_80px] [content-visibility:auto]"
+                >
                   <label
                     className={cn(
                       "flex cursor-pointer items-center gap-4 rounded-2xl border px-3 py-3 transition-colors",

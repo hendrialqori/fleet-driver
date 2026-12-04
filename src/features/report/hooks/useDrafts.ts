@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 
 import { useAuth } from "@/features/auth"
 import { enqueuePhoto, flushQueue } from "@/features/upload-queue"
@@ -35,55 +35,44 @@ export function useDrafts() {
   )
   const dayKey = todayKeyWIB()
 
-  const drafts = useMemo(() => {
-    const map: Partial<Record<PhotoField, DraftRecord>> = {}
-    for (const d of all) {
-      if (d.driverId === driverId && d.dayKey === dayKey) map[d.field] = d
-    }
-    return map
-  }, [all, driverId, dayKey])
+  const drafts: Partial<Record<PhotoField, DraftRecord>> = {}
+  for (const d of all) {
+    if (d.driverId === driverId && d.dayKey === dayKey) drafts[d.field] = d
+  }
 
   const count = Object.keys(drafts).length
 
-  const setDraft = useCallback(
-    (field: PhotoField, data: NewDraft) =>
-      putDraft({ driverId, dayKey: todayKeyWIB(), field, ...data }),
-    [driverId]
-  )
+  const setDraft = (field: PhotoField, data: NewDraft) =>
+    putDraft({ driverId, dayKey: todayKeyWIB(), field, ...data })
 
-  const discardDraft = useCallback(
-    (field: PhotoField) => removeDraft(driverId, todayKeyWIB(), field),
-    [driverId]
-  )
+  const discardDraft = (field: PhotoField) =>
+    removeDraft(driverId, todayKeyWIB(), field)
 
   /**
    * Simpan Perubahan: semua draf masuk antrean upload sekaligus, lalu draf
    * dihapus dan antrean diproses (online maupun offline). Mengembalikan
    * jumlah foto yang masuk antrean.
    */
-  const commitAll = useCallback(
-    async ({ plate }: CommitOptions): Promise<number> => {
-      let count = 0
-      for (const field of PHOTO_FIELD_ORDER) {
-        const draft = drafts[field]
-        if (!draft) continue
-        await enqueuePhoto({
-          driverId: draft.driverId,
-          dayKey: draft.dayKey,
-          plateNumber: plate,
-          field,
-          blob: draft.blob,
-          source: draft.source,
-          takenAt: draft.takenAt,
-        })
-        await removeDraft(draft.driverId, draft.dayKey, field)
-        count++
-      }
-      if (count > 0) void flushQueue()
-      return count
-    },
-    [drafts]
-  )
+  async function commitAll({ plate }: CommitOptions): Promise<number> {
+    let count = 0
+    for (const field of PHOTO_FIELD_ORDER) {
+      const draft = drafts[field]
+      if (!draft) continue
+      await enqueuePhoto({
+        driverId: draft.driverId,
+        dayKey: draft.dayKey,
+        plateNumber: plate,
+        field,
+        blob: draft.blob,
+        source: draft.source,
+        takenAt: draft.takenAt,
+      })
+      await removeDraft(draft.driverId, draft.dayKey, field)
+      count++
+    }
+    if (count > 0) void flushQueue()
+    return count
+  }
 
   return { drafts, count, setDraft, discardDraft, commitAll }
 }

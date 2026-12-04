@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -6,7 +6,6 @@ import {
   OfflineBanner,
   UploadQueueDrawer,
   useUploadQueue,
-  type QueueItem,
 } from "@/features/upload-queue"
 import {
   useSelectedVehicle,
@@ -17,6 +16,7 @@ import {
 } from "@/features/vehicle"
 import { useObjectUrls } from "@/shared/hooks/useObjectUrls"
 import { useOnlineStatus } from "@/shared/hooks/useOnlineStatus"
+import { usePhotoPicker } from "@/shared/hooks/usePhotoPicker"
 import { isOnline } from "@/shared/lib/networkStatus"
 import type { PhotoField } from "@/shared/types/api"
 import { PHOTO_FIELD_ORDER } from "@/shared/types/photo"
@@ -27,18 +27,10 @@ import { saveBlob } from "@/shared/utils/saveBlob"
 import { PHOTO_FIELD_META } from "../constants"
 import { useDrafts } from "../hooks/useDrafts"
 import { usePhotoCapture } from "../hooks/usePhotoCapture"
-import { usePhotoPicker } from "../hooks/usePhotoPicker"
-import { useSlotStates, type QueueSlotInfo } from "../hooks/useSlotStates"
 import { useTodayLog } from "../hooks/useTodayLog"
 import { fetchPhotoBlob } from "../services/photoDownload"
-import {
-  countFilled,
-  fuelPairWarning,
-  photoFileName,
-  supportsInAppCamera,
-  type PhotoPresence,
-} from "../utils"
-import { CameraCapture } from "./CameraCapture"
+import { buildSlot, latestQueueItems } from "../slots"
+import { fuelPairWarning, photoFileName, type PhotoPresence } from "../utils"
 import { EmptyVehicleCard } from "./EmptyVehicleCard"
 import { PhotoGrid } from "./PhotoGrid"
 import { PhotoSourceDrawer } from "./PhotoSourceDrawer"
@@ -68,15 +60,13 @@ export function ReportPage() {
   const [sourceOpen, setSourceOpen] = useState(false)
   const [activeField, setActiveField] = useState<PhotoField | null>(null)
   const [viewerField, setViewerField] = useState<PhotoField | null>(null)
-  // Kotak yang sedang difoto lewat kamera di dalam app.
-  const [cameraField, setCameraField] = useState<PhotoField | null>(null)
   const [saving, setSaving] = useState(false)
 
-  // Field tujuan file yang dipilih (input file ada di luar drawer).
+  // Field tujuan foto yang dipilih (kamera/galeri ada di luar drawer).
   const pickFieldRef = useRef<PhotoField | null>(null)
-  const picker = usePhotoPicker((file, source) => {
+  const picker = usePhotoPicker(([file], source) => {
     const field = pickFieldRef.current
-    if (field) void capture(field, file, source)
+    if (field && file) void capture(field, file, source)
   })
 
   const log = logQuery.data?.log ?? null
@@ -84,135 +74,58 @@ export function ReportPage() {
     hasLog: log !== null,
     queuedToday: queue.todayCount,
   })
-
-  // Item antrean hari ini per field (yang terbaru menang).
-  const queueByField = useMemo(() => {
-    const today = todayKeyWIB()
-    const map: Partial<Record<PhotoField, QueueItem>> = {}
-    for (const item of queue.items) {
-      if (item.dayKey !== today || item.status === "expired") continue
-      const prev = map[item.field]
-      if (!prev || prev.createdAt < item.createdAt) map[item.field] = item
-    }
-    return map
-  }, [queue.items])
+  const queued = latestQueueItems(queue.items, todayKeyWIB())
 
   // Kendaraan: dari log bila ada; sebelum log ada, dari antrean (sudah
   // terkunci) atau pilihan driver.
   const queuedPlate =
-    PHOTO_FIELD_ORDER.map((f) => queueByField[f]?.plateNumber).find(Boolean) ??
-    null
+    PHOTO_FIELD_ORDER.map((f) => queued[f]?.plateNumber).find(Boolean) ?? null
   const plate = log ? log.plate_number : (queuedPlate ?? selectedPlate)
   const vehicle = plate
     ? vehiclesQuery.data?.find((v) => v.plate_number === plate)
     : undefined
   const slotsLocked = !log && !plate
 
-  // Pratinjau lokal: draf + antrean.
-  const draftBlobs = useMemo(() => {
-    const map: Partial<Record<PhotoField, Blob>> = {}
-    for (const field of PHOTO_FIELD_ORDER) {
-      const blob = drafts[field]?.blob
-      if (blob) map[field] = blob
-    }
-    return map
-  }, [drafts])
-  const queueBlobs = useMemo(() => {
-    const map: Partial<Record<PhotoField, Blob>> = {}
-    for (const field of PHOTO_FIELD_ORDER) {
-      const blob = queueByField[field]?.blob
-      if (blob) map[field] = blob
-    }
-    return map
-  }, [queueByField])
-  const draftUrls = useObjectUrls(draftBlobs)
-  const queueUrls = useObjectUrls(queueBlobs)
+  // Foto lokal per kotak (draf, atau antrean bila tidak ada draf): pratinjau
+  // dan unduh tanpa sinyal.
+  const localBlobs: Partial<Record<PhotoField, Blob>> = {}
+  for (const field of PHOTO_FIELD_ORDER) {
+    const blob = drafts[field]?.blob ?? queued[field]?.blob
+    if (blob) localBlobs[field] = blob
+  }
+  const localUrls = useObjectUrls(localBlobs)
 
-  const draftSlots = useMemo(() => {
-    const map: Partial<Record<PhotoField, string | null>> = {}
-    for (const field of Object.keys(draftBlobs) as PhotoField[]) {
-      map[field] = draftUrls[field] ?? null
-    }
-    return map
-  }, [draftBlobs, draftUrls])
-
-  const queueSlots = useMemo(() => {
-    const map: Partial<Record<PhotoField, QueueSlotInfo>> = {}
-    for (const field of PHOTO_FIELD_ORDER) {
-      const item = queueByField[field]
-      if (!item) continue
-      map[field] = {
-        id: item.id,
-        status:
-          item.status === "uploading"
-            ? "uploading"
-            : item.status === "failed"
-              ? "failed"
-              : "queued",
-        previewUrl: queueUrls[field] ?? null,
-        progress: queue.progress[item.id],
-        error: item.lastError ?? undefined,
-        waiting: !online
-          ? "signal"
-          : item.attempts > 0 && item.lastError
-            ? "retry"
-            : "turn",
-      }
-    }
-    return map
-  }, [queueByField, queueUrls, queue.progress, online])
-
-  const slots = useSlotStates({
-    log,
-    locked: slotsLocked,
-    drafts: draftSlots,
-    queue: queueSlots,
-    processing,
-  })
+  const slots = PHOTO_FIELD_ORDER.map((field) =>
+    buildSlot(field, {
+      log,
+      locked: slotsLocked,
+      processing,
+      hasDraft: (f) => f in drafts,
+      queued,
+      localUrls,
+      online,
+    })
+  )
 
   // Terisi = foto server + antrean (draf tidak dihitung).
-  const presence = useMemo(() => {
-    const p: PhotoPresence = {
-      odometer_start: null,
-      odometer_end: null,
-      fuel_from_zero: null,
-      fuel_receipt: null,
-    }
-    for (const field of PHOTO_FIELD_ORDER) {
-      p[field] = log?.photos[field] ?? queueByField[field] ?? null
-    }
-    return p
-  }, [log, queueByField])
-  const filled = countFilled(presence)
+  const isFilled = (field: PhotoField) =>
+    Boolean(log?.photos[field] ?? queued[field])
+  const filled = PHOTO_FIELD_ORDER.filter(isFilled).length
 
   const activeSlot = slots.find((s) => s.field === activeField)
   const viewerSlot = slots.find((s) => s.field === viewerField)
 
   function openSource(field: PhotoField) {
+    picker.preloadCamera()
     setActiveField(field)
     setSourceOpen(true)
   }
 
   // Dipanggil langsung di handler klik: `.click()` tidak boleh setelah await.
-  // Kamera di dalam app bila didukung; selain itu kamera bawaan HP.
   function handleCamera() {
     pickFieldRef.current = activeField
-    if (supportsInAppCamera()) setCameraField(activeField)
-    else picker.openCamera()
+    if (activeField) picker.openCamera(PHOTO_FIELD_META[activeField].label)
     setSourceOpen(false)
-  }
-
-  function handleCameraCapture(file: File) {
-    const field = cameraField
-    setCameraField(null)
-    if (field) void capture(field, file, "camera")
-  }
-
-  // Kamera di dalam app gagal (izin ditolak dll.): langsung di handler klik.
-  function handleCameraFallback() {
-    pickFieldRef.current = cameraField
-    setCameraField(null)
-    picker.openCamera()
   }
 
   function handleGallery() {
@@ -233,12 +146,7 @@ export function ReportPage() {
       plate,
       todayKeyWIB()
     )
-    const local =
-      status === "draft"
-        ? draftBlobs[field]
-        : status === "sent"
-          ? undefined
-          : queueBlobs[field]
+    const local = status === "sent" ? undefined : localBlobs[field]
     if (local) {
       saveBlob(local, name)
       return
@@ -265,22 +173,27 @@ export function ReportPage() {
     if (saving || draftCount === 0 || processing.size > 0) return
     setSaving(true)
     // Kelengkapan setelah Simpan: server + antrean + draf yang akan masuk.
-    const after: PhotoPresence = { ...presence }
-    for (const field of Object.keys(drafts) as PhotoField[]) after[field] = true
-    try {
-      await commitAll({ plate })
-      toast.success(
-        isOnline()
-          ? "Foto disimpan"
-          : "Foto disimpan di HP, dikirim saat ada sinyal"
+    const after = Object.fromEntries(
+      PHOTO_FIELD_ORDER.map((f) => [f, isFilled(f) || f in drafts])
+    ) as PhotoPresence
+    // Rantai promise, bukan try/finally: React Compiler belum mendukung
+    // `finally` dan akan melewati (tidak memoisasi) seluruh komponen.
+    await commitAll({ plate })
+      .then(
+        () => {
+          toast.success(
+            isOnline()
+              ? "Foto disimpan"
+              : "Foto disimpan di HP, dikirim saat ada sinyal"
+          )
+          const warning = fuelPairWarning(after)
+          if (warning) toast.warning(warning)
+        },
+        () => {
+          toast.error("Foto gagal disimpan di HP. Coba lagi.")
+        }
       )
-      const warning = fuelPairWarning(after)
-      if (warning) toast.warning(warning)
-    } catch {
-      toast.error("Foto gagal disimpan di HP. Coba lagi.")
-    } finally {
-      setSaving(false)
-    }
+      .finally(() => setSaving(false))
   }
 
   if (!logQuery.data) {
@@ -338,9 +251,7 @@ export function ReportPage() {
         slots={slots}
         locked={slotsLocked}
         onOpen={openSource}
-        onRetry={(slot) => {
-          if (slot.queueItemId) void queue.retry(slot.queueItemId)
-        }}
+        onRetry={queue.retry}
       />
 
       {!slotsLocked && (
@@ -382,15 +293,6 @@ export function ReportPage() {
             : undefined
         }
       />
-
-      {cameraField && (
-        <CameraCapture
-          title={PHOTO_FIELD_META[cameraField].label}
-          onCapture={handleCameraCapture}
-          onClose={() => setCameraField(null)}
-          onFallback={handleCameraFallback}
-        />
-      )}
 
       <PhotoViewer
         url={viewerSlot?.previewUrl ?? null}

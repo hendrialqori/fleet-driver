@@ -23,15 +23,9 @@ export function LogoutConfirmDrawer({
 }: LogoutConfirmDrawerProps) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="data-[swipe-direction=down]:rounded-t-[28px]">
+      <DrawerContent>
         <div className="flex flex-col px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div
-            className="mx-auto mt-3 h-1 w-10 rounded-full bg-zinc-300"
-            aria-hidden
-          />
-          <DrawerTitle className="pt-5 font-sans text-xl font-bold text-zinc-900">
-            Keluar dari akun?
-          </DrawerTitle>
+          <DrawerTitle className="pt-5">Keluar dari akun?</DrawerTitle>
           <DrawerDescription className="pt-1 text-base text-pretty text-zinc-700">
             Masih ada {unsentCount} foto belum terkirim. Keluar tetap
             menyimpannya di HP ini. Sebaiknya tunggu sinyal sampai semua foto

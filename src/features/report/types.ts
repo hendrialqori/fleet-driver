@@ -19,8 +19,6 @@ export interface SlotState {
   status: SlotStatus
   /** URL foto server atau object URL pratinjau lokal. */
   previewUrl: string | null
-  /** 0–100 saat `uploading`. */
-  progress?: number
   /**
    * Alasan `queued`: offline (`signal`), menunggu giliran dikirim satu per
    * satu (`turn`), atau jeda sebelum dicoba lagi setelah gagal (`retry`).

@@ -32,6 +32,8 @@ export function VehicleThumb({
           src={photoUrl}
           alt=""
           loading="lazy"
+          // Dekode di luar main thread: tidak memotong animasi drawer.
+          decoding="async"
           className="size-full object-cover"
           onError={() => setFailedUrl(photoUrl)}
         />

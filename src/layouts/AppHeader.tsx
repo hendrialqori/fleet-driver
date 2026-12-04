@@ -1,5 +1,5 @@
 import hornbill from "@/assets/hornbill-white.png"
-import { DriverAvatar, useSession } from "@/features/auth"
+import { DriverAvatar, DriverPositionBadge, useSession } from "@/features/auth"
 import { NetworkBadge } from "@/features/upload-queue"
 import { formatLongDate } from "@/shared/utils/datetime"
 
@@ -27,6 +27,11 @@ export function AppHeader() {
           <p className="truncate text-sm text-white/90">
             {formatLongDate(new Date())}
           </p>
+          <DriverPositionBadge
+            driver={driver}
+            tone="onPrimary"
+            className="mt-1.5"
+          />
         </div>
         <NetworkBadge />
       </div>

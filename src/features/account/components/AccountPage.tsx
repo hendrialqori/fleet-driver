@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import {
   DatabaseIcon,
+  DownloadIcon,
   LogOutIcon,
   RefreshCwIcon,
   UploadCloudIcon,
@@ -8,10 +9,21 @@ import {
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { DriverAvatar, logout, useSession } from "@/features/auth"
+import { PageHeader } from "@/components/PageHeader"
+import {
+  DriverAvatar,
+  DriverPositionBadge,
+  logout,
+  useSession,
+} from "@/features/auth"
+import {
+  disablePushBeforeLogout,
+  NotificationSettingsCard,
+} from "@/features/notification"
 import { useDrafts } from "@/features/report"
 import { UploadQueueDrawer, useUploadQueue } from "@/features/upload-queue"
 import { useSyncVehicles } from "@/features/vehicle"
+import { useInstallPrompt } from "@/shared/hooks/useInstallPrompt"
 import { isApiError } from "@/shared/lib/api"
 import { formatDate, formatTime, isTodayWIB } from "@/shared/utils/datetime"
 
@@ -30,7 +42,10 @@ export function AccountPage() {
   const { drafts } = useDrafts()
   const [queueOpen, setQueueOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const fleet = useSyncVehicles()
+  // Menu pasang hanya bila dialog pasang tersedia (belum terpasang, Chromium).
+  const install = useInstallPrompt()
 
   // Foto antrean + draf yang tersimpan di HP ini.
   const storedBytes =
@@ -53,30 +68,44 @@ export function AccountPage() {
     }
   }
 
+  /** Hapus langganan push HP ini di server selagi token ada, lalu keluar. */
+  async function signOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    await disablePushBeforeLogout()
+    logout()
+  }
+
   function handleLogout() {
     if (unsent > 0) setConfirmOpen(true)
-    else logout()
+    else void signOut()
   }
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex items-center gap-4 border-b border-zinc-200 bg-white px-5 pt-[calc(env(safe-area-inset-top)+24px)] pb-6">
-        <DriverAvatar
-          driver={driver}
-          className="size-14 bg-red-50 text-2xl text-primary"
-        />
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-bold text-zinc-900">
-            {driver?.fullname}
-          </h1>
-          <p className="truncate text-base text-zinc-600">
-            @{driver?.username} · Driver
-          </p>
-        </div>
-      </header>
+      <PageHeader title="Akun" />
 
-      <div className="flex flex-1 flex-col px-4 pt-6">
-        <h2 className="px-1 pb-2 text-sm font-semibold tracking-wider text-zinc-600 uppercase">
+      <div className="flex flex-1 flex-col px-4 pt-4">
+        <section
+          aria-label="Profil"
+          className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white p-4"
+        >
+          <DriverAvatar
+            driver={driver}
+            className="size-14 bg-red-50 text-2xl text-primary"
+          />
+          <div className="min-w-0">
+            <p className="truncate text-xl font-bold text-zinc-900">
+              {driver?.fullname}
+            </p>
+            <p className="truncate text-base text-zinc-600">
+              @{driver?.username}
+            </p>
+            <DriverPositionBadge driver={driver} className="mt-1.5" />
+          </div>
+        </section>
+
+        <h2 className="px-1 pt-6 pb-2 text-sm font-semibold tracking-wider text-zinc-600 uppercase">
           Aplikasi
         </h2>
         <div className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
@@ -94,6 +123,14 @@ export function AccountPage() {
               ) : undefined
             }
           />
+          {install.canInstall && (
+            <AccountMenuItem
+              icon={DownloadIcon}
+              label="Pasang aplikasi di HP"
+              chevron
+              onClick={() => void install.promptInstall()}
+            />
+          )}
           <AccountMenuItem
             icon={RefreshCwIcon}
             iconClassName={cn(fleet.syncing && "animate-spin")}
@@ -121,15 +158,18 @@ export function AccountPage() {
           />
         </div>
 
+        <NotificationSettingsCard />
+
         <h2 className="px-1 pt-6 pb-2 text-sm font-semibold tracking-wider text-zinc-600 uppercase">
           Akun
         </h2>
         <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
           <AccountMenuItem
             icon={LogOutIcon}
-            label="Keluar"
+            label={signingOut ? "Keluar…" : "Keluar"}
             destructive
             onClick={handleLogout}
+            disabled={signingOut}
           />
         </div>
         <p className="px-1 pt-3 text-sm text-zinc-600">
@@ -149,7 +189,7 @@ export function AccountPage() {
         unsentCount={unsent}
         onConfirm={() => {
           setConfirmOpen(false)
-          logout()
+          void signOut()
         }}
       />
     </div>

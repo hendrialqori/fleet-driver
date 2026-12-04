@@ -6,6 +6,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { PhotoSourceOption } from "@/components/PhotoSourceOption"
 import {
   Drawer,
   DrawerClose,
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui/drawer"
 
 import type { PhotoFieldMeta } from "../constants"
-import { PhotoSourceOption } from "./PhotoSourceOption"
 
 interface PhotoSourceDrawerProps {
   open: boolean
@@ -45,16 +45,10 @@ export function PhotoSourceDrawer({
 }: PhotoSourceDrawerProps) {
   return (
     <Drawer open={open && meta !== null} onOpenChange={onOpenChange}>
-      <DrawerContent className="data-[swipe-direction=down]:rounded-t-[28px]">
+      <DrawerContent>
         <div className="flex flex-col px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div
-            className="mx-auto mt-3 h-1 w-10 rounded-full bg-zinc-300"
-            aria-hidden
-          />
           <div className="px-1 pt-4 pb-4">
-            <DrawerTitle className="font-sans text-xl font-bold text-zinc-900">
-              {meta?.label}
-            </DrawerTitle>
+            <DrawerTitle>{meta?.label}</DrawerTitle>
             <DrawerDescription className="text-base text-zinc-600">
               {meta?.hint}
             </DrawerDescription>

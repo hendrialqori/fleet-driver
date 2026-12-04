@@ -9,7 +9,7 @@ interface PhotoGridProps {
   /** Semua kotak terkunci karena kendaraan belum dipilih. */
   locked: boolean
   onOpen?: (field: PhotoField) => void
-  onRetry?: (slot: SlotState) => void
+  onRetry?: (queueItemId: string) => void
 }
 
 export function PhotoGrid({ slots, locked, onOpen, onRetry }: PhotoGridProps) {
@@ -36,8 +36,8 @@ export function PhotoGrid({ slots, locked, onOpen, onRetry }: PhotoGridProps) {
             key={slot.field}
             meta={PHOTO_FIELD_META[slot.field]}
             state={slot}
-            onOpen={onOpen ? () => onOpen(slot.field) : undefined}
-            onRetry={onRetry ? () => onRetry(slot) : undefined}
+            onOpen={onOpen}
+            onRetry={onRetry}
           />
         ))}
       </div>
